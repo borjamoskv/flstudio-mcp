@@ -18,6 +18,7 @@ a MIDI message is not evidence. Every result carries one canonical state:
 git clone https://github.com/borjamoskv/flstudio-mcp.git
 cd flstudio-mcp
 python3 -m pip install -e ".[midi,audio]"   # midi = python-rtmidi (real virtual port)
+# optional: ".[analysis]" adds librosa for the organic-stem (vocal/Demucs) mode
 python3 mcp_server.py                        # stdio transport
 ```
 

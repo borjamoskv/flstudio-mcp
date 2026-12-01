@@ -129,7 +129,7 @@ def test_everything_house_124_64_bars_false_drop_and_rubin_gate(tmp_path: Path):
 
 
 def test_organic_vocal_stem_hybrid_stretch_and_gate(tmp_path: Path):
-    pytest.importorskip("librosa", reason="organic-stem mode needs librosa (not a declared dependency)")
+    pytest.importorskip("librosa", reason="organic-stem mode needs the optional [analysis] extra (librosa)")
     # Crear un stem vocal orgánico simulado a 44.1 kHz / 105 BPM (sin dependencia externa)
     sr_in = 44100
     dur_sec = 10.0

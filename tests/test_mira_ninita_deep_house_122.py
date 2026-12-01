@@ -96,7 +96,7 @@ def test_mira_ninita_deep_house_122_64_bars_false_drop_and_rubin_gate(tmp_path: 
 
 
 def test_mira_ninita_organic_vocal_hybrid_tuning_and_mcp(tmp_path: Path, monkeypatch):
-    pytest.importorskip("librosa", reason="organic-stem mode needs librosa (not a declared dependency)")
+    pytest.importorskip("librosa", reason="organic-stem mode needs the optional [analysis] extra (librosa)")
     # PathGuard: tmp_path is not a default root; declare it like an operator would.
     monkeypatch.setenv("ANTIGRAVITY_READ_ROOTS", str(tmp_path))
     monkeypatch.setenv("ANTIGRAVITY_WRITE_ROOTS", str(tmp_path))

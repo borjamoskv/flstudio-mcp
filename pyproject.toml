@@ -19,6 +19,7 @@ dependencies = [
 [project.optional-dependencies]
 midi = ["python-rtmidi>=1.5,<2"]   # needed for a real (virtual) MIDI port
 audio = ["pyloudnorm>=0.1.1,<1"]   # integrated LUFS in the audio audit
+analysis = ["librosa>=0.10,<1"]    # tempo/tuning estimation + time-stretch (organic-stem mode, remasters)
 dev = [
     "pytest>=8,<9",
     "ruff==0.16.9",
