@@ -23,6 +23,7 @@ Exporta:
 - FL Studio Project: ~/Music/LIBRARY/04-Stems/FL_Studio/Bounces/Projects/Dark_Cyber_Flamenco_AFX_720.flp
 """
 
+import os
 import math
 import sys
 import time
@@ -826,7 +827,7 @@ def render_dark_cyber_flamenco_afx():
     # ─────────────────────────────────────────────────────────────────
     # EXPORTACIÓN DE ARCHIVOS: MASTER Y 10 STEMS
     # ─────────────────────────────────────────────────────────────────
-    bounces_dir = Path("/Users/borjafernandezangulo/Music/LIBRARY/04-Stems/FL_Studio/Bounces")
+    bounces_dir = Path(os.path.expanduser("~/Music/LIBRARY/04-Stems/FL_Studio/Bounces"))
     stems_dir = bounces_dir / "DARK_CYBER_FLAMENCO_AFX_720_STEMS"
     stems_dir.mkdir(parents=True, exist_ok=True)
     projects_dir = bounces_dir / "Projects"
@@ -866,7 +867,7 @@ def render_dark_cyber_flamenco_afx():
     # ─────────────────────────────────────────────────────────────────
     flp_path = projects_dir / "Dark_Cyber_Flamenco_AFX_720.flp"
     try:
-        sys.path.insert(0, "/Users/borjafernandezangulo/10_PROJECTS/flstudio-mcp")
+        sys.path.insert(0, os.path.expanduser("~/10_PROJECTS/flstudio-mcp"))
         from scripts.flp_multitrack_stem_compiler import compile_multitrack_stems_flp
         print(f"[*] Compilando proyecto nativo FL Studio en: {flp_path}")
         compile_multitrack_stems_flp(

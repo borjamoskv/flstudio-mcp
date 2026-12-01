@@ -41,7 +41,7 @@ if str(WORKSPACE_DIR) not in sys.path:
 BOUNCES_DIR = bounces_root()
 STEMS_DIR = BOUNCES_DIR / "Stems" / "Come_Home_Club_Remaster"
 
-INPUT_WAV = Path("/Users/borjafernandezangulo/Downloads/Borja Moskv - Come home for the trumpets (Remix).wav")
+INPUT_WAV = Path.home() / "Downloads/Borja Moskv - Come home for the trumpets (Remix).wav"
 OUTPUT_WAV = BOUNCES_DIR / "Borja Moskv - Come home for the trumpets (Club Analog Remaster).wav"
 OUTPUT_FLP = BOUNCES_DIR / "Borja Moskv - Come home for the trumpets (Club Analog Remaster).flp"
 

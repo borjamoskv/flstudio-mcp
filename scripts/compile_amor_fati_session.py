@@ -15,6 +15,7 @@ Compiles a native binary FL Studio project (.flp) directly linking:
 - Seamless drag-and-drop replacement with native .fst synth presets
 """
 
+import os
 import struct
 import json
 from pathlib import Path
@@ -49,7 +50,7 @@ def compile_amor_fati_bare_metal_flp(
 
     project_title = "Borja Moskv - AMOR FATI (Bare Metal Production Session)"
 
-    stems_base = Path("/Users/borjafernandezangulo/10_PROJECTS/flstudio-mcp/samples/stems")
+    stems_base = Path(os.path.expanduser("~/10_PROJECTS/flstudio-mcp/samples/stems"))
     flamenco_base = stems_base / "Dark_Cyber_Flamenco_Stems_16Bars"
 
     # 8 Bare-metal production channels with direct WAV sample paths

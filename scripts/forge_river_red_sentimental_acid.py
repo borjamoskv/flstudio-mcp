@@ -21,7 +21,7 @@ try:
 except ImportError:  # imported as scripts.<module>
     from scripts.audio_headroom import limit_pcm_bytes
 
-OUTPUT_DIR = "/Users/borjafernandezangulo/10_PROJECTS/flstudio-mcp/bounces/andras_river_red_sentimental_acid"
+OUTPUT_DIR = os.path.expanduser("~/10_PROJECTS/flstudio-mcp/bounces/andras_river_red_sentimental_acid")
 STEMS_DIR = os.path.join(OUTPUT_DIR, "stems")
 os.makedirs(STEMS_DIR, exist_ok=True)
 

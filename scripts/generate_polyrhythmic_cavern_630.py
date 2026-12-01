@@ -20,8 +20,8 @@ except ImportError:  # imported as scripts.<module>
 SAMPLE_RATE = 44100
 BPM = 128.0
 BEAT_SEC = 60.0 / BPM          # 0.46875 s
-sys.path.insert(0, '/Users/borjafernandezangulo/10_PROJECTS/flstudio-mcp')
-sys.path.insert(0, '/Users/borjafernandezangulo/10_PROJECTS/flstudio-mcp/scripts')
+sys.path.insert(0, os.path.expanduser('~/10_PROJECTS/flstudio-mcp'))
+sys.path.insert(0, os.path.expanduser('~/10_PROJECTS/flstudio-mcp/scripts'))
 
 BAR_SEC = BEAT_SEC * 4.0       # 1.875 s
 TOTAL_BARS = 208
@@ -32,7 +32,7 @@ DROP_BAR = 105                 # Bar 105 starts at (104 * 1.875) = 195.000 s exa
 MELODY_RETURN_BAR = 116        # Compás 12 del drop (104 + 12 = 116)
 OUTRO_BAR = 193                # Outro starts, kick stops, decay to 208
 
-BOUNCES_DIR = Path("/Users/borjafernandezangulo/Music/LIBRARY/04-Stems/FL_Studio/Bounces")
+BOUNCES_DIR = Path(os.path.expanduser("~/Music/LIBRARY/04-Stems/FL_Studio/Bounces"))
 STEMS_DIR = BOUNCES_DIR / "POLIRRITMIA_CAVERNOSA_6M30_STEMS"
 STEMS_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -124,7 +124,7 @@ class FlamencoPalmasEngine:
 class MaceoKickEngine:
     def __init__(self, sr=SAMPLE_RATE):
         self.sr = sr
-        sample_path = Path("/Users/borjafernandezangulo/10_PROJECTS/flstudio-mcp/samples/maceo_plex/Maceo_Plex_Kick_Dark_Sub_A1.wav")
+        sample_path = Path(os.path.expanduser("~/10_PROJECTS/flstudio-mcp/samples/maceo_plex/Maceo_Plex_Kick_Dark_Sub_A1.wav"))
         if sample_path.exists():
             data, in_sr = sf.read(str(sample_path))
             if data.ndim > 1:

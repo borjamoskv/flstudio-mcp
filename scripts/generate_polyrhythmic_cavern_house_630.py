@@ -39,8 +39,8 @@ try:
 except ImportError:  # imported as scripts.<module>
     from scripts.audio_headroom import limit_audio
 
-sys.path.insert(0, '/Users/borjafernandezangulo/10_PROJECTS/flstudio-mcp')
-sys.path.insert(0, '/Users/borjafernandezangulo/10_PROJECTS/flstudio-mcp/scripts')
+sys.path.insert(0, os.path.expanduser('~/10_PROJECTS/flstudio-mcp'))
+sys.path.insert(0, os.path.expanduser('~/10_PROJECTS/flstudio-mcp/scripts'))
 
 SAMPLE_RATE = 44100
 BPM = 128.0
@@ -55,7 +55,7 @@ DROP_BAR = 105                 # Bar 105 starts at (104 * 1.875) = 195.000 s exa
 MELODY_RETURN_BAR = 116        # Compás 12 del drop (104 + 12 = 116)
 OUTRO_BAR = 193                # Outro starts, kick stops, decay to 208
 
-BOUNCES_DIR = Path("/Users/borjafernandezangulo/Music/LIBRARY/04-Stems/FL_Studio/Bounces")
+BOUNCES_DIR = Path(os.path.expanduser("~/Music/LIBRARY/04-Stems/FL_Studio/Bounces"))
 STEMS_DIR = BOUNCES_DIR / "POLIRRITMIA_CAVERNOSA_CLUB_HOUSE_STEMS"
 STEMS_DIR.mkdir(parents=True, exist_ok=True)
 

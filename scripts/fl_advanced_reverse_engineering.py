@@ -4,6 +4,7 @@ FL Studio Deep Binary Protocol Decompiler & Event Decoder
 Decodes FLdt variable-length byte streams, event IDs, plugin strings, and parameter values.
 """
 
+import os
 import struct
 
 # Known FL Studio Binary Event IDs
@@ -82,7 +83,7 @@ def decode_fl_events(file_path):
     return events_found
 
 if __name__ == "__main__":
-    fst_file = "/Users/borjafernandezangulo/Documents/Image-Line/Downloads/FL Studio Mobile Factory Data/Synth Presets2/3xOsc/Bells/Bell.fst"
+    fst_file = os.path.expanduser("~/Documents/Image-Line/Downloads/FL Studio Mobile Factory Data/Synth Presets2/3xOsc/Bells/Bell.fst")
     events = decode_fl_events(fst_file)
     print(f"=== DECOMPILED {len(events)} EVENTS FROM FL BINARY ===")
     for ev in events[:15]:

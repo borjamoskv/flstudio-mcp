@@ -9,6 +9,7 @@ Cadena de Procesamiento Específica para Vocales ("Bicho Raro"):
 4. Sidechain Reverb Gated de alta densidad (blooms eufóricos entre palabras).
 """
 
+import os
 import numpy as np
 import soundfile as sf
 from scipy import signal
@@ -18,8 +19,8 @@ try:
 except ImportError:  # imported as scripts.<module>
     from scripts.audio_headroom import limit_audio
 
-INPUT_PATH = '/Users/borjafernandezangulo/99_CUARENTENA_TERMICA/25_BOCETOS/audio/01_borja_moskv_releases/reworks_and_edits/Borja Moskv - Bicho Raro (C5 Remastered).wav'
-OUTPUT_PATH = '/Users/borjafernandezangulo/99_CUARENTENA_TERMICA/25_BOCETOS/audio/01_borja_moskv_releases/reworks_and_edits/Borja Moskv - Bicho Raro (Vocal BICEP Edit).wav'
+INPUT_PATH = os.path.expanduser('~/99_CUARENTENA_TERMICA/25_BOCETOS/audio/01_borja_moskv_releases/reworks_and_edits/Borja Moskv - Bicho Raro (C5 Remastered).wav')
+OUTPUT_PATH = os.path.expanduser('~/99_CUARENTENA_TERMICA/25_BOCETOS/audio/01_borja_moskv_releases/reworks_and_edits/Borja Moskv - Bicho Raro (Vocal BICEP Edit).wav')
 
 def process_vocal_bicep_chain(data, sr):
     num_samples, num_channels = data.shape
