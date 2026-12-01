@@ -12,6 +12,10 @@ import math
 import struct
 import wave
 from pathlib import Path
+try:
+    from audio_headroom import limit_pcm_bytes
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_pcm_bytes
 
 def generate_microtonal_sine_wave(freq_hz: float, duration_s: float, sample_rate: int = 44100) -> bytes:
     num_samples = int(sample_rate * duration_s)
@@ -30,7 +34,7 @@ def render_fallback_harmonic_loop(output_path: Path, note_freq: float = 130.81):
         wf.setnchannels(1)
         wf.setsampwidth(2)
         wf.setframerate(44100)
-        wf.writeframes(audio_data)
+        wf.writeframes(limit_pcm_bytes(audio_data, wf))
     print(f"[✓] Headless Audio DSP Rendered: {output_path} ({len(audio_data)} bytes)")
 
 if __name__ == "__main__":

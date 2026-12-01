@@ -37,6 +37,10 @@ from pathlib import Path
 from typing import Dict, Any
 import numpy as np
 try:
+    from audio_headroom import limit_pcm_bytes
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_pcm_bytes
+try:
     from bounces_path import bounces_root
 except ImportError:  # imported as scripts.<module>
     from scripts.bounces_path import bounces_root
@@ -220,7 +224,7 @@ def run_sovereign_transcendence_poc() -> Dict[str, Any]:
         wf.setnchannels(2)
         wf.setsampwidth(2)
         wf.setframerate(sr)
-        wf.writeframes(i16.tobytes())
+        wf.writeframes(limit_pcm_bytes(i16.tobytes(), wf))
 
     logger.info("Step 4B: Simulating 3D Binaural Room Impulse Response (ISM method)…")
     brir_wav = master_dir / "PreMaster_Convolved_ISM_3DAcoustics.wav"

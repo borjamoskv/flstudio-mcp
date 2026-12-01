@@ -28,6 +28,10 @@ import numpy as np
 from scipy import signal
 import soundfile as sf
 try:
+    from audio_headroom import limit_audio
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_audio
+try:
     from bounces_path import bounces_root
 except ImportError:  # imported as scripts.<module>
     from scripts.bounces_path import bounces_root
@@ -993,7 +997,7 @@ def generate_track() -> Dict[str, object]:
     }
     for fname, (st_l, st_r) in stems_map.items():
         stereo_stem = np.column_stack((np.clip(st_l, -0.98, 0.98), np.clip(st_r, -0.98, 0.98)))
-        sf.write(str(STEMS_DIR / fname), stereo_stem, SAMPLE_RATE, subtype="PCM_24")
+        sf.write(str(STEMS_DIR / fname), limit_audio(stereo_stem), SAMPLE_RATE, subtype="PCM_24")
 
     # 7. Sum and Master Bus Processing
     raw_mix_l = (
@@ -1019,7 +1023,7 @@ def generate_track() -> Dict[str, object]:
 
     master_l, master_r = master_bus_chain(raw_mix_l, raw_mix_r)
     master_stereo = np.column_stack((master_l, master_r))
-    sf.write(str(MASTER_WAV_PATH), master_stereo, SAMPLE_RATE, subtype="PCM_24")
+    sf.write(str(MASTER_WAV_PATH), limit_audio(master_stereo), SAMPLE_RATE, subtype="PCM_24")
 
     # Symlink in ~/Music/
     if MUSIC_ROOT_SYMLINK.is_symlink() or MUSIC_ROOT_SYMLINK.exists():

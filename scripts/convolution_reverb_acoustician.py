@@ -18,9 +18,9 @@ from typing import Dict, Any, Tuple, Optional
 import numpy as np
 from scipy import signal
 try:
-    from audio_headroom import limit_true_peak
+    from audio_headroom import limit_pcm_bytes, limit_true_peak
 except ImportError:  # imported as scripts.<module>
-    from scripts.audio_headroom import limit_true_peak
+    from scripts.audio_headroom import limit_pcm_bytes, limit_true_peak
 try:
     from bounces_path import bounces_root
 except ImportError:  # imported as scripts.<module>
@@ -222,7 +222,7 @@ def convolve_acoustic_space(
             wf.setnchannels(2)
             wf.setsampwidth(2)
             wf.setframerate(sample_rate)
-            wf.writeframes(int16_rir.tobytes())
+            wf.writeframes(limit_pcm_bytes(int16_rir.tobytes(), wf))
 
     # Export Convolved WAV
     int16_stereo = np.clip(out_stereo * 32767.0, -32768, 32767).astype(np.int16)
@@ -230,7 +230,7 @@ def convolve_acoustic_space(
         wf.setnchannels(2)
         wf.setsampwidth(2)
         wf.setframerate(sample_rate)
-        wf.writeframes(int16_stereo.tobytes())
+        wf.writeframes(limit_pcm_bytes(int16_stereo.tobytes(), wf))
 
     return {
         "status": "SUCCESS",

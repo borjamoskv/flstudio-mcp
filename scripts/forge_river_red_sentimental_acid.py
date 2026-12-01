@@ -16,6 +16,10 @@ import struct
 import wave
 import mido
 import numpy as np
+try:
+    from audio_headroom import limit_pcm_bytes
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_pcm_bytes
 
 OUTPUT_DIR = "/Users/borjafernandezangulo/10_PROJECTS/flstudio-mcp/bounces/andras_river_red_sentimental_acid"
 STEMS_DIR = os.path.join(OUTPUT_DIR, "stems")
@@ -293,7 +297,7 @@ def synthesize_audio():
             wf.setnchannels(2)
             wf.setsampwidth(3)
             wf.setframerate(SR)
-            wf.writeframes(raw_bytes)
+            wf.writeframes(limit_pcm_bytes(raw_bytes, wf))
         print(f"  ✓ Stem guardado: {filename}")
         return path
 
@@ -349,7 +353,7 @@ def synthesize_audio():
         wf.setnchannels(2)
         wf.setsampwidth(3)
         wf.setframerate(SR)
-        wf.writeframes(raw_master)
+        wf.writeframes(limit_pcm_bytes(raw_master, wf))
     print(f"✓ Master 24-bit generado: {master_path}")
     return master_path
 

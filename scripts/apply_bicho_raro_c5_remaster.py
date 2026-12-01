@@ -14,6 +14,10 @@ import numpy as np
 import soundfile as sf
 from scipy import signal
 import pyloudnorm as pln
+try:
+    from audio_headroom import limit_audio
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_audio
 
 INPUT_PATH = '/Users/borjafernandezangulo/99_CUARENTENA_TERMICA/25_BOCETOS/audio/01_borja_moskv_releases/reworks_and_edits/Borja Moskv - Bicho Raro.wav'
 OUTPUT_DIR = '/Users/borjafernandezangulo/99_CUARENTENA_TERMICA/25_BOCETOS/audio/01_borja_moskv_releases/reworks_and_edits'
@@ -104,7 +108,7 @@ def main():
     print(f"Loudness Integrado Resultante: {loudness:.2f} LUFS")
     print(f"Nivel de Pico Máximo: {20*np.log10(np.max(np.abs(processed))):.2f} dBFS")
 
-    sf.write(OUTPUT_PATH, processed, sr, subtype='PCM_24')
+    sf.write(OUTPUT_PATH, limit_audio(processed), sr, subtype='PCM_24')
     print(f"\n¡Éxito! Archivo remasterizado guardado en:\n{OUTPUT_PATH}")
 
 if __name__ == '__main__':

@@ -21,6 +21,10 @@ import torch.nn.functional as F
 import numpy as np
 import soundfile as sf
 from typing import Tuple
+try:
+    from audio_headroom import limit_audio
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_audio
 
 # ==============================================================================
 # 1. 16-BAND PSEUDO-QUADRATURE MIRROR FILTERBANK (PQMF)
@@ -426,7 +430,7 @@ def run_rave_silicon_test():
     peak = np.max(np.abs(audio_out_np))
     if peak > 0:
         audio_out_np = (audio_out_np / peak) * 0.891
-    sf.write(out_wav_path, audio_out_np, 48000)
+    sf.write(out_wav_path, limit_audio(audio_out_np), 48000)
     print(f"[+] Audio de Prueba Guardado: {out_wav_path} (48 kHz, {len(audio_out_np)} muestras)")
 
     print("=" * 80)

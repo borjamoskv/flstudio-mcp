@@ -13,6 +13,10 @@ import numpy as np
 import soundfile as sf
 from scipy import signal
 import pyloudnorm as pln
+try:
+    from audio_headroom import limit_audio
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_audio
 
 INPUT_PATH = '/Users/borjafernandezangulo/99_CUARENTENA_TERMICA/25_BOCETOS/audio/01_borja_moskv_releases/reworks_and_edits/Borja Moskv - Bicho Raro (C5 Remastered).wav'
 OUTPUT_PATH = '/Users/borjafernandezangulo/99_CUARENTENA_TERMICA/25_BOCETOS/audio/01_borja_moskv_releases/reworks_and_edits/Borja Moskv - Bicho Raro (Vocal BICEP Edit).wav'
@@ -98,7 +102,7 @@ def main():
     lufs = meter.integrated_loudness(processed)
     print(f"Loudness Integrado Resultante: {lufs:.2f} LUFS")
     
-    sf.write(OUTPUT_PATH, processed, sr, subtype='PCM_24')
+    sf.write(OUTPUT_PATH, limit_audio(processed), sr, subtype='PCM_24')
     print(f"\n¡Éxito! Edición Vocal BICEP guardada en:\n{OUTPUT_PATH}")
 
 if __name__ == '__main__':

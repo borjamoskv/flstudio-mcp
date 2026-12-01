@@ -34,6 +34,10 @@ from typing import Any, Dict, List, Optional
 import numpy as np
 from scipy import signal
 try:
+    from audio_headroom import limit_pcm_bytes
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_pcm_bytes
+try:
     from bounces_path import bounces_root
 except ImportError:  # imported as scripts.<module>
     from scripts.bounces_path import bounces_root
@@ -410,7 +414,7 @@ def synthesize_human_kick_and_coupled_sidechain(
             wf.setnchannels(2)
             wf.setsampwidth(2)
             wf.setframerate(sample_rate)
-            wf.writeframes(pcm16.tobytes())
+            wf.writeframes(limit_pcm_bytes(pcm16.tobytes(), wf))
 
     _write_stereo_wav(kick_wav_path, kick_clean * 0.90, kick_clean * 0.90)
     _write_stereo_wav(mix_wav_path, mix_L, mix_R)
@@ -829,7 +833,7 @@ def synthesize_complex_arrangement_and_long_buildup(
         wf.setnchannels(2)
         wf.setsampwidth(2)
         wf.setframerate(sample_rate)
-        wf.writeframes(pcm16.tobytes())
+        wf.writeframes(limit_pcm_bytes(pcm16.tobytes(), wf))
 
     rubin = compute_rubin_metrics(mix_L, mix_R)
     lufs = compute_integrated_lufs(stereo_out, sample_rate)
@@ -1280,7 +1284,7 @@ def synthesize_full_human_producer_masterpiece(
         wf.setnchannels(2)
         wf.setsampwidth(2)
         wf.setframerate(sample_rate)
-        wf.writeframes(pcm16.tobytes())
+        wf.writeframes(limit_pcm_bytes(pcm16.tobytes(), wf))
 
     rubin = compute_rubin_metrics(mix_L, mix_R)
     lufs = compute_integrated_lufs(stereo, sample_rate)
@@ -1535,7 +1539,7 @@ def synthesize_deep_studio_human_laws_8_to_14(
         wf.setnchannels(2)
         wf.setsampwidth(2)
         wf.setframerate(sample_rate)
-        wf.writeframes(pcm16.tobytes())
+        wf.writeframes(limit_pcm_bytes(pcm16.tobytes(), wf))
 
     rubin = compute_rubin_metrics(mix_L, mix_R)
     lufs = compute_integrated_lufs(stereo, sample_rate)
@@ -1958,7 +1962,7 @@ def synthesize_andras_lindstrom_128step_balearic_opening(
             w_out.setnchannels(2)
             w_out.setsampwidth(3)
             w_out.setframerate(sample_rate)
-            w_out.writeframes(b24.tobytes())
+            w_out.writeframes(limit_pcm_bytes(b24.tobytes(), w_out))
         return str(path_out)
 
     # Exportar los 5 Stems individuales mezclados a 24-bit / 48 kHz

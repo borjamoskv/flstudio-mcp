@@ -33,6 +33,7 @@ def main(argv=None) -> int:
     data, sr = sf.read(str(src), dtype="float64", always_2d=True)
     out = limit_true_peak(data, target_dbtp=args.target_dbtp)
     tmp = src.with_name(f".{src.stem}.headroom{src.suffix}")
+    # true-peak: already limited above (limit_true_peak).
     sf.write(str(tmp), out if info.channels > 1 else out[:, 0], sr, subtype=info.subtype, format=info.format)
 
     before, after = audit_audio(src), audit_audio(tmp)

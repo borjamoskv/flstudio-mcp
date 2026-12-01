@@ -12,6 +12,10 @@ import struct
 import wave
 from pathlib import Path
 try:
+    from audio_headroom import limit_pcm_bytes
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_pcm_bytes
+try:
     from bounces_path import bounces_root
 except ImportError:  # imported as scripts.<module>
     from scripts.bounces_path import bounces_root
@@ -160,7 +164,7 @@ def render_dark_cyber_flamenco_wav(output_path: Path) -> Path:
         wf.setnchannels(2)
         wf.setsampwidth(2)
         wf.setframerate(SAMPLE_RATE)
-        wf.writeframes(raw_frames)
+        wf.writeframes(limit_pcm_bytes(raw_frames, wf))
 
     return output_path
 

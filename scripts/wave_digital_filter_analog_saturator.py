@@ -19,6 +19,10 @@ from typing import Dict, Any, Optional, Tuple
 import numpy as np
 from scipy import signal
 try:
+    from audio_headroom import limit_pcm_bytes
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_pcm_bytes
+try:
     from bounces_path import bounces_root
 except ImportError:  # imported as scripts.<module>
     from scripts.bounces_path import bounces_root
@@ -206,7 +210,7 @@ def saturate_audio_wdf_analog(
         wf.setnchannels(1)
         wf.setsampwidth(2)
         wf.setframerate(sr)
-        wf.writeframes(int16_audio.tobytes())
+        wf.writeframes(limit_pcm_bytes(int16_audio.tobytes(), wf))
 
     return {
         "status": "SUCCESS",

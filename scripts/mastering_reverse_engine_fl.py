@@ -20,6 +20,10 @@ from pathlib import Path
 from typing import Dict, Any, Tuple, Optional
 import numpy as np
 from scipy import signal
+try:
+    from audio_headroom import limit_pcm_bytes
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_pcm_bytes
 
 # -----------------------------------------------------------------------------
 # 1. 32-GENRE REVERSE-ENGINEERED PROFILES (from FL Studio System references.txt)
@@ -472,7 +476,7 @@ def master_audio_reverse_engineered(
             wf.setnchannels(2)
             wf.setsampwidth(3)
             wf.setframerate(sample_rate)
-            wf.writeframes(bytes_3.tobytes())
+            wf.writeframes(limit_pcm_bytes(bytes_3.tobytes(), wf))
     else:
         # Write 16-bit PCM
         int16_data = np.clip(mastered * 32767.0, -32768, 32767).astype(np.int16)
@@ -480,7 +484,7 @@ def master_audio_reverse_engineered(
             wf.setnchannels(2)
             wf.setsampwidth(2)
             wf.setframerate(sample_rate)
-            wf.writeframes(int16_data.tobytes())
+            wf.writeframes(limit_pcm_bytes(int16_data.tobytes(), wf))
 
     return {
         "status": "SUCCESS",

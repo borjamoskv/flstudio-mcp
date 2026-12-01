@@ -20,6 +20,10 @@ import struct
 from pathlib import Path
 from typing import Dict, Any
 try:
+    from audio_headroom import limit_pcm_bytes
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_pcm_bytes
+try:
     from bounces_path import bounces_root
 except ImportError:  # imported as scripts.<module>
     from scripts.bounces_path import bounces_root
@@ -99,7 +103,7 @@ def synthesize_entrainment_stem(
         wf.setnchannels(2)
         wf.setsampwidth(2)
         wf.setframerate(sample_rate)
-        wf.writeframes(raw_bytes)
+        wf.writeframes(limit_pcm_bytes(raw_bytes, wf))
 
     return {
         "status": "SUCCESS",

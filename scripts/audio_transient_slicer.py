@@ -21,6 +21,10 @@ import sys
 from pathlib import Path
 from typing import List, Dict, Any, Tuple, Optional
 try:
+    from audio_headroom import limit_pcm_bytes
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_pcm_bytes
+try:
     from bounces_path import bounces_root
 except ImportError:  # imported as scripts.<module>
     from scripts.bounces_path import bounces_root
@@ -182,7 +186,7 @@ def write_slice_wav(
         wf.setnchannels(n_channels)
         wf.setsampwidth(sampwidth)
         wf.setframerate(framerate)
-        wf.writeframes(slice_bytes)
+        wf.writeframes(limit_pcm_bytes(slice_bytes, wf))
 
 
 def export_slice_trigger_midi(

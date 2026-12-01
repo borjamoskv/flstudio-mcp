@@ -23,6 +23,10 @@ import numpy as np
 import soundfile as sf
 import mido
 from pathlib import Path
+try:
+    from audio_headroom import limit_audio
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_audio
 
 SR = 44100
 BPM = 94.0
@@ -397,7 +401,7 @@ def generate_full_session(output_dir: str) -> dict:
     
     for filename, audio_data in stems.items():
         file_path = out_path / filename
-        sf.write(str(file_path), audio_data, SR, subtype='PCM_24')
+        sf.write(str(file_path), limit_audio(audio_data), SR, subtype='PCM_24')
         print(f"  ✓ Exported Stem: {file_path.name}")
         
     # Sum master preview with analog glue
@@ -414,7 +418,7 @@ def generate_full_session(output_dir: str) -> dict:
         master = (master / m_peak) * 0.92
         
     master_path = out_path / "06_Full_Mix_Master_Preview.wav"
-    sf.write(str(master_path), master, SR, subtype='PCM_24')
+    sf.write(str(master_path), limit_audio(master), SR, subtype='PCM_24')
     print(f"  ✓ Exported Master: {master_path.name}")
     
     # Export multi-track MIDI

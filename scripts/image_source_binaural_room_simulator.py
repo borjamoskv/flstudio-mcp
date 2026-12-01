@@ -22,9 +22,9 @@ from typing import Dict, Any, Optional, Tuple
 import numpy as np
 from scipy import signal
 try:
-    from audio_headroom import limit_true_peak
+    from audio_headroom import limit_pcm_bytes, limit_true_peak
 except ImportError:  # imported as scripts.<module>
-    from scripts.audio_headroom import limit_true_peak
+    from scripts.audio_headroom import limit_pcm_bytes, limit_true_peak
 try:
     from bounces_path import bounces_root
 except ImportError:  # imported as scripts.<module>
@@ -206,7 +206,7 @@ def simulate_binaural_room_acoustics(
         wf.setnchannels(2)
         wf.setsampwidth(2)
         wf.setframerate(sr)
-        wf.writeframes(int16_ir.tobytes())
+        wf.writeframes(limit_pcm_bytes(int16_ir.tobytes(), wf))
 
     # Fast FFT convolution with dry audio
     wet_L = signal.fftconvolve(audio, ir_L, mode="full")[:len(audio)]
@@ -236,7 +236,7 @@ def simulate_binaural_room_acoustics(
         wf.setnchannels(2)
         wf.setsampwidth(2)
         wf.setframerate(sr)
-        wf.writeframes(int16_out.tobytes())
+        wf.writeframes(limit_pcm_bytes(int16_out.tobytes(), wf))
 
     return {
         "status": "SUCCESS",

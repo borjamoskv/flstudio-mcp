@@ -14,9 +14,9 @@ import time
 from pathlib import Path
 from typing import Dict, Any, List
 try:
-    from audio_headroom import limit_true_peak
+    from audio_headroom import limit_pcm_bytes, limit_true_peak
 except ImportError:  # imported as scripts.<module>
-    from scripts.audio_headroom import limit_true_peak
+    from scripts.audio_headroom import limit_pcm_bytes, limit_true_peak
 try:
     from bounces_path import bounces_root
 except ImportError:  # imported as scripts.<module>
@@ -53,7 +53,7 @@ def write_stereo_wav(file_path: Path, left_buf: List[float], right_buf: List[flo
         wf.setnchannels(2)
         wf.setsampwidth(2)
         wf.setframerate(SAMPLE_RATE)
-        wf.writeframes(raw)
+        wf.writeframes(limit_pcm_bytes(raw, wf))
 
 
 def render_multitrack_stems(output_dir: Path) -> Dict[str, Any]:

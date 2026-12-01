@@ -15,6 +15,10 @@ import math
 import struct
 import wave
 import os
+try:
+    from audio_headroom import limit_pcm_bytes
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_pcm_bytes
 
 WORKSPACE_DIR = os.path.expanduser("~/10_PROJECTS/flstudio-mcp")
 OUTPUT_WAV_PATH = os.path.join(WORKSPACE_DIR, "samples", "el_duende_del_cosmos_microtonal_preview.wav")
@@ -143,7 +147,7 @@ def render_dsp_preview() -> str:
             r_pcm = int(max(-32767, min(32767, out_r[i] * scale_factor * 32767)))
             frames.extend(struct.pack('<hh', l_pcm, r_pcm))
             
-        wav_file.writeframes(frames)
+        wav_file.writeframes(limit_pcm_bytes(frames, wav_file))
 
     print(f" Successfully rendered DSP Audio Preview -> {OUTPUT_WAV_PATH}")
     return OUTPUT_WAV_PATH

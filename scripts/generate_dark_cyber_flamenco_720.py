@@ -27,6 +27,10 @@ import numpy as np
 import soundfile as sf
 import scipy.signal as signal
 try:
+    from audio_headroom import limit_audio
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_audio
+try:
     from bounces_path import bounces_root
 except ImportError:  # imported as scripts.<module>
     from scripts.bounces_path import bounces_root
@@ -562,7 +566,7 @@ def render_dark_cyber_flamenco_v5():
     out_file = out_dir / "Dark_Cyber_Flamenco_Buleria_720.wav"
     
     print(f"[*] Guardando Master final en: {out_file}")
-    sf.write(str(out_file), stereo, SAMPLE_RATE, subtype='PCM_24')
+    sf.write(str(out_file), limit_audio(stereo), SAMPLE_RATE, subtype='PCM_24')
     print(f"[✓] MASTER V5 (GUITARRA NYLON ORGÁNICA) COMPILADO CON ÉXITO: {out_file}")
     return out_file
 

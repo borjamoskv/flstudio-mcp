@@ -34,6 +34,10 @@ import scipy.signal as signal
 from pathlib import Path
 import soundfile as sf
 import subprocess
+try:
+    from audio_headroom import limit_audio
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_audio
 
 sys.path.insert(0, '/Users/borjafernandezangulo/10_PROJECTS/flstudio-mcp')
 sys.path.insert(0, '/Users/borjafernandezangulo/10_PROJECTS/flstudio-mcp/scripts')
@@ -676,12 +680,12 @@ def generate_composition():
         norm_l = (l / p) * 0.88
         norm_r = (r / p) * 0.88
         stereo_stem = np.column_stack([norm_l, norm_r])
-        sf.write(str(out_stem), stereo_stem, SAMPLE_RATE, subtype='PCM_24')
+        sf.write(str(out_stem), limit_audio(stereo_stem), SAMPLE_RATE, subtype='PCM_24')
         print(f"  ✓ Exported Stem: {name}")
 
     master_path = BOUNCES_DIR / "BORJA_MOSKV_Polirritmia_Cavernosa_Club_House_6m30.wav"
     master_stereo = np.column_stack([master_l, master_r])
-    sf.write(str(master_path), master_stereo, SAMPLE_RATE, subtype='PCM_24')
+    sf.write(str(master_path), limit_audio(master_stereo), SAMPLE_RATE, subtype='PCM_24')
     print(f"✅ Exported Stereo Master: {master_path.name}")
     print(f"   Size: {master_path.stat().st_size / (1024*1024):.2f} MB")
 

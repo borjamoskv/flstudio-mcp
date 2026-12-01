@@ -31,6 +31,10 @@ from scipy import signal
 import soundfile as sf
 import pyloudnorm as pln
 try:
+    from audio_headroom import limit_audio
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_audio
+try:
     from bounces_path import bounces_root
 except ImportError:  # imported as scripts.<module>
     from scripts.bounces_path import bounces_root
@@ -208,12 +212,12 @@ def main():
     MUSIC_BOUNCES_DIR.mkdir(parents=True, exist_ok=True)
     
     # Sobrescribir el FLAC de trabajo
-    sf.write(str(FLAC_PATH), master, sr, format="FLAC", subtype="PCM_24")
+    sf.write(str(FLAC_PATH), limit_audio(master), sr, format="FLAC", subtype="PCM_24")
     print(f"\n FLAC de trabajo actualizado: {FLAC_PATH}")
     
     # Exportar master final a Music/FL Studio Bounces
-    sf.write(str(OUTPUT_MASTER_WAV), master, sr, subtype="PCM_24")
-    sf.write(str(OUTPUT_MASTER_FLAC), master, sr, format="FLAC", subtype="PCM_24")
+    sf.write(str(OUTPUT_MASTER_WAV), limit_audio(master), sr, subtype="PCM_24")
+    sf.write(str(OUTPUT_MASTER_FLAC), limit_audio(master), sr, format="FLAC", subtype="PCM_24")
     print(f" Master WAV entregado en: {OUTPUT_MASTER_WAV}")
     print(f" Master FLAC entregado en: {OUTPUT_MASTER_FLAC}")
     

@@ -23,6 +23,10 @@ from scipy import signal
 from pathlib import Path
 import pyloudnorm as pln
 try:
+    from audio_headroom import limit_audio
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_audio
+try:
     from bounces_path import bounces_root
 except ImportError:  # imported as scripts.<module>
     from scripts.bounces_path import bounces_root
@@ -730,11 +734,11 @@ def main():
     print("💾 Guardando 7 Stems WAV limpios en:", STEMS_DIR)
     for stem_name, stem_data in stems.items():
         out_path = STEMS_DIR / stem_name
-        sf.write(str(out_path), stem_data, SR, subtype="PCM_24")
+        sf.write(str(out_path), limit_audio(stem_data), SR, subtype="PCM_24")
 
     # Master render
     master = mix_and_master(stems)
-    sf.write(str(MASTER_WAV), master, SR, subtype="PCM_24")
+    sf.write(str(MASTER_WAV), limit_audio(master), SR, subtype="PCM_24")
     print(f"📀 Master WAV generado: {MASTER_WAV}")
 
     # Generate MP3

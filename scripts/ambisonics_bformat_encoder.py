@@ -18,6 +18,10 @@ from pathlib import Path
 from typing import Dict, Any, Tuple, Optional
 import numpy as np
 try:
+    from audio_headroom import limit_pcm_bytes
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_pcm_bytes
+try:
     from bounces_path import bounces_root
 except ImportError:  # imported as scripts.<module>
     from scripts.bounces_path import bounces_root
@@ -147,7 +151,7 @@ def encode_to_ambisonics_bformat(
         wf.setnchannels(4)
         wf.setsampwidth(2)
         wf.setframerate(sample_rate)
-        wf.writeframes(int16_data.tobytes())
+        wf.writeframes(limit_pcm_bytes(int16_data.tobytes(), wf))
 
     return {
         "status": "SUCCESS",

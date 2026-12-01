@@ -42,6 +42,10 @@ from scipy import signal
 from pathlib import Path
 import sys
 try:
+    from audio_headroom import limit_audio
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_audio
+try:
     from bounces_path import bounces_root
 except ImportError:  # imported as scripts.<module>
     from scripts.bounces_path import bounces_root
@@ -893,7 +897,7 @@ for name, data in stems_dict.items():
     pk = np.max(np.abs(data)) + 1e-6
     if pk > 1.0:
         data = data / pk
-    sf.write(str(p), data, SAMPLE_RATE, subtype='PCM_24')
+    sf.write(str(p), limit_audio(data), SAMPLE_RATE, subtype='PCM_24')
     print(f"   • {name:32s} [24-bit WAV, RMS={np.sqrt(np.mean(data**2)):.4f}]")
 
 # Master Summation with balanced mix levels
@@ -932,7 +936,7 @@ target_peak = 0.966
 mix_master = (mix_master / peak_cur) * target_peak
 
 # Write Master WAV (24-bit 44.1 kHz)
-sf.write(str(OUTPUT_WAV), mix_master, SAMPLE_RATE, subtype='PCM_24')
+sf.write(str(OUTPUT_WAV), limit_audio(mix_master), SAMPLE_RATE, subtype='PCM_24')
 print(f"✅ Master WAV Exported: {OUTPUT_WAV} ({OUTPUT_WAV.stat().st_size / (1024*1024):.2f} MB)")
 
 # Encode Master MP3 (320 kbps) via ffmpeg

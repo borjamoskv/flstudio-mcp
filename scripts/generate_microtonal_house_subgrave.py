@@ -26,6 +26,10 @@ from scipy import signal
 from pathlib import Path
 import sys
 try:
+    from audio_headroom import limit_pcm_bytes
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_pcm_bytes
+try:
     from bounces_path import bounces_root
 except ImportError:  # imported as scripts.<module>
     from scripts.bounces_path import bounces_root
@@ -658,7 +662,7 @@ def write_stereo_wav(filepath: Path, l_arr: np.ndarray, r_arr: np.ndarray):
         wf.setnchannels(2)
         wf.setsampwidth(2)
         wf.setframerate(SAMPLE_RATE)
-        wf.writeframes(interleaved.tobytes())
+        wf.writeframes(limit_pcm_bytes(interleaved.tobytes(), wf))
 
 for stem_name, (sl, sr) in stems.items():
     stem_path = STEMS_DIR / f"{stem_name}.wav"

@@ -20,6 +20,10 @@ from typing import Dict, Any, Tuple, Optional
 import numpy as np
 from scipy import signal
 try:
+    from audio_headroom import limit_pcm_bytes
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_pcm_bytes
+try:
     from bounces_path import bounces_root
 except ImportError:  # imported as scripts.<module>
     from scripts.bounces_path import bounces_root
@@ -187,7 +191,7 @@ def synthesize_granular_cloud(
         wf.setnchannels(2)
         wf.setsampwidth(2)
         wf.setframerate(sample_rate)
-        wf.writeframes(int16_stereo.tobytes())
+        wf.writeframes(limit_pcm_bytes(int16_stereo.tobytes(), wf))
 
     return {
         "status": "SUCCESS",

@@ -16,6 +16,10 @@ from pathlib import Path
 import numpy as np
 import scipy.signal as signal
 import soundfile as sf
+try:
+    from audio_headroom import limit_audio
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_audio
 
 # ── 1. PARÁMETROS GLOBALES Y CONSTANTES FÍSICAS ─────────────────────────────
 SAMPLE_RATE = 44100
@@ -447,7 +451,7 @@ for filename, data in stems_map.items():
     # Normalizar stem para prevenir clipping individual
     peak = np.max(np.abs(data))
     scale = (0.85 / peak) if peak > 0.85 else 1.0
-    sf.write(str(file_path), (data * scale).astype(np.float32), SAMPLE_RATE, subtype='PCM_24')
+    sf.write(str(file_path), limit_audio((data * scale).astype(np.float32)), SAMPLE_RATE, subtype='PCM_24')
     print(f" -> Stem guardado: {filename} (Peak: {peak:.3f}, Scale: {scale:.3f})")
 
 # ── 6. MEZCLA MASTER Y PROCESADO EBU R128 (CLUB PEAK) ────────────────────────
@@ -493,7 +497,7 @@ else:
     master_final = master_saturated
 
 master_path = OUTPUT_DIR / "Borja_Moskv_-_Lomu_Master.wav"
-sf.write(str(master_path), master_final.astype(np.float32), SAMPLE_RATE, subtype='PCM_24')
+sf.write(str(master_path), limit_audio(master_final.astype(np.float32)), SAMPLE_RATE, subtype='PCM_24')
 print(f"Master final exportado: {master_path}")
 
 # ── 7. COMPILACIÓN AUTOPOIÉTICA DE PROYECTO FL STUDIO (.FLP) ─────────────────

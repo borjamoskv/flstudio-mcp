@@ -26,6 +26,10 @@ import soundfile as sf
 import pyloudnorm as pln
 import librosa
 try:
+    from audio_headroom import limit_audio
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_audio
+try:
     from bounces_path import bounces_root
 except ImportError:  # imported as scripts.<module>
     from scripts.bounces_path import bounces_root
@@ -548,14 +552,14 @@ def run_pipeline():
     
     # Guardar stems individuales para el proyecto FL Studio
     print("\nGuardando Stems discretos en:", STEMS_DIR)
-    sf.write(str(STEMS_DIR / "01_Drums_Analog_Punch.wav"), drums_reverb, sr, subtype='PCM_24')
-    sf.write(str(STEMS_DIR / "02_Melodic_Trumpets_Sidechained.wav"), sidechained_harmonic, sr, subtype='PCM_24')
-    sf.write(str(STEMS_DIR / "03_Club_Maceo_Kick.wav"), kick_track, sr, subtype='PCM_24')
-    sf.write(str(STEMS_DIR / "04_Subbass_Crescendo.wav"), sub_track, sr, subtype='PCM_24')
-    sf.write(str(STEMS_DIR / "05_Full_Master_Audio.wav"), final_master, sr, subtype='PCM_24')
+    sf.write(str(STEMS_DIR / "01_Drums_Analog_Punch.wav"), limit_audio(drums_reverb), sr, subtype='PCM_24')
+    sf.write(str(STEMS_DIR / "02_Melodic_Trumpets_Sidechained.wav"), limit_audio(sidechained_harmonic), sr, subtype='PCM_24')
+    sf.write(str(STEMS_DIR / "03_Club_Maceo_Kick.wav"), limit_audio(kick_track), sr, subtype='PCM_24')
+    sf.write(str(STEMS_DIR / "04_Subbass_Crescendo.wav"), limit_audio(sub_track), sr, subtype='PCM_24')
+    sf.write(str(STEMS_DIR / "05_Full_Master_Audio.wav"), limit_audio(final_master), sr, subtype='PCM_24')
     
     # Guardar master final
-    sf.write(str(OUTPUT_WAV), final_master, sr, subtype='PCM_24')
+    sf.write(str(OUTPUT_WAV), limit_audio(final_master), sr, subtype='PCM_24')
     print(f"\n Master Club WAV entregado en:\n{OUTPUT_WAV}")
     
     # Compilar .flp

@@ -7,6 +7,10 @@ import math
 import struct
 import wave
 import os
+try:
+    from audio_headroom import limit_pcm_bytes
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_pcm_bytes
 
 def render_master_audio_wav(output_path, sample_rate=44100, bpm=118.0):
     beat_sec = 60.0 / bpm
@@ -65,7 +69,7 @@ def render_master_audio_wav(output_path, sample_rate=44100, bpm=118.0):
         packed = bytearray()
         for sample in samples:
             packed.extend(struct.pack('<h', sample))
-        wav_file.writeframes(packed)
+        wav_file.writeframes(limit_pcm_bytes(packed, wav_file))
         
     print(f"✅ Generated Master Audio WAV ({total_sec:.2f}s): {output_path}")
 

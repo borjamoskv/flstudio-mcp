@@ -14,6 +14,10 @@ import logging
 from pathlib import Path
 import numpy as np
 import scipy.io.wavfile as wav
+try:
+    from audio_headroom import shared_headroom_gain
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import shared_headroom_gain
 import torch
 
 from demucs.pretrained import get_model
@@ -118,11 +122,13 @@ def separate_chunked(
     weights = np.maximum(weights, 1e-6)
     logger.info("Normalizing and saving discrete stems...")
 
+    finals = {s: np.clip(output_stems[s] / weights[:, None], -1.0, 1.0) for s in sources}
+    gain = shared_headroom_gain(finals.values())  # one gain: stems keep summing to the mix
     for s in sources:
-        stem_final = output_stems[s] / weights[:, None]
-        stem_final = np.clip(stem_final, -1.0, 1.0)
+        stem_final = finals[s] * gain
         stem_i16 = (stem_final * 32767.0).astype(np.int16)
         out_file = out_path / f"{s}.wav"
+        # true-peak: shared gain — limited above with shared_headroom_gain.
         wav.write(str(out_file), sr, stem_i16)
         logger.info(f"Stem written: {out_file} (duration: {total_seconds:.1f}s)")
 
