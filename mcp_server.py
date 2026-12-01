@@ -2728,6 +2728,58 @@ def fl_run_self_test() -> Dict[str, Any]:
 
 
 # ═══════════════════════════════════════════════════════════════
+# ORFEO — "Entropic Matter" composition + offline acceptance evidence
+# ═══════════════════════════════════════════════════════════════
+@mcp.tool()
+def fl_orfeo_compose_entropic_matter(
+    bars: int = 192,
+    seed: int = 122,
+    output_dir: Optional[str] = None,
+    render_audio: bool = True,
+) -> Dict[str, Any]:
+    """
+    Composes "Entropic Matter" (122 BPM, D minor, 4/4; 192 bars = 377.7 s) and
+    writes: ir.json (intermediate representation), a type-1 MIDI with section
+    markers and CC74 automation (one track per part, each mapped to an FL native
+    plugin), 48 kHz/24-bit stems of identical length, a master at -9 LUFS
+    +/-0.5 and <= -1 dBTP, an FLP linking the stems, loudness.svg and
+    report.json with every acceptance criterion as a canonical status.
+    The audio is an OFFLINE REFERENCE RENDER (numpy synthesis), not FL Studio's
+    native synths; the FL render is acceptance step P4 (fl_native_render stays
+    NOT_TESTED). output_dir must be new or empty (default: a timestamped folder
+    under the bounces dir).
+    """
+    try:
+        bars = validate_int(bars, 8, 512, "bars")
+        seed = validate_int(seed, 0, 2**31 - 1, "seed")
+    except SecurityError as e:
+        return {"status": "FAIL", "error": f"invalid argument: {e}"}
+    from scripts.orfeo_entropic_matter import PieceSpec, produce
+
+    out = Path(output_dir) if output_dir else (
+        MUSIC_BOUNCES_DIR / "Orfeo" / f"Entropic_Matter_{time.strftime('%Y%m%d_%H%M%S')}_{seed}")
+    if not output_dir:
+        out = path_guard().reserve_output_dir(str(out))
+    try:
+        report = produce(out, PieceSpec(bars=bars, seed=seed), render_audio=render_audio)
+    except Exception as e:
+        logger.error("Orfeo failed: %s", e)
+        return {"status": "ERROR", "error": f"{type(e).__name__}: {e}", "output_dir": str(out)}
+    return {
+        "status": report["status"],
+        "accepted_offline": report["accepted_offline"],
+        "criteria": {k: v["status"] for k, v in report["criteria"].items()},
+        "integrated_lufs": report["criteria"].get("loudness", {}).get("integrated_lufs"),
+        "true_peak_dbtp": report["criteria"].get("true_peak", {}).get("true_peak_dbtp"),
+        "key_audio": report["criteria"].get("key_audio", {}).get("detected"),
+        "render_kind": report["render_kind"],
+        "output_dir": str(out),
+        "report_file": report["report_file"],
+        "midi_file": report["midi"]["file"],
+    }
+
+
+# ═══════════════════════════════════════════════════════════════
 # SWARM-1000 SOVEREIGN AUTONOMOUS DJ AGENT SUITE (RING-0)
 # ═══════════════════════════════════════════════════════════════
 
