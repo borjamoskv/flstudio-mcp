@@ -102,6 +102,10 @@ def test_offline_acceptance_gate_on_scaled_render(tmp_path):
     for k in ("ir_valid", "key_symbolic", "stems_aligned", "loudness", "true_peak", "flp_compiled"):
         assert c[k]["status"] == "PASS_VERIFIED", (k, c[k])
     assert c["fl_native_render"]["status"] == "NOT_TESTED"  # never claimed offline
+    canonical = {"PASS_VERIFIED", "FAIL", "BLOCKED", "UNSUPPORTED", "SIMULATED", "NOT_TESTED"}
+    assert {v["status"] for v in c.values()} <= canonical
+    assert c["limiting_not_excessive"]["status"] == "PASS_VERIFIED", c["limiting_not_excessive"]
+    assert set(rep["master_peak_reduction_db"]) == {sec.name for sec in orfeo.arrangement(8)}
     assert abs(c["loudness"]["integrated_lufs"] - spec.target_lufs) <= spec.lufs_tolerance
     assert c["true_peak"]["true_peak_dbtp"] <= spec.true_peak_ceiling_dbtp
     stems = sorted((tmp_path / "out" / "stems").glob("*.wav"))
@@ -123,3 +127,27 @@ def test_mcp_tool_writes_only_inside_bounces(tmp_path):
     blocked = mcp_server.fl_orfeo_compose_entropic_matter(bars=8, output_dir=str(tmp_path / "x"), render_audio=False)
     assert blocked["status"] == "BLOCKED"
     assert mcp_server.fl_orfeo_compose_entropic_matter(bars=3)["status"] == "FAIL"
+
+
+def test_bus_clipper_is_transparent_below_the_knee_and_bounded_above():
+    x = np.linspace(-3, 3, 10001)[:, None].repeat(2, axis=1)
+    y = orfeo._bus_clip(x, -1.0)
+    knee = 10 ** (-4.0 / 20)
+    below = np.abs(x[:, 0]) <= knee
+    assert np.array_equal(y[below], x[below])
+    assert np.all(np.abs(y) < 10 ** (-1.0 / 20) * 1.25 + 1e-9)
+    assert np.all(np.diff(y[:, 0]) >= 0)  # monotonic: no fold-over
+
+
+def test_energy_envelope_shapes_the_arrangement():
+    comp = orfeo.compose(orfeo.PieceSpec())
+    env_db = 20 * np.log10(orfeo.energy_envelope(comp))
+    spb = comp.spec.seconds_per_bar * comp.spec.sample_rate
+
+    def mid(name):
+        sec = next(x for x in comp.sections if x.name == name)
+        return env_db[int((sec.start_bar + sec.bars / 2) * spb)]
+    riser = next(x for x in comp.sections if x.name.startswith("Build II"))
+    a, b = int((riser.start_bar + 0.5) * spb), int((riser.start_bar + riser.bars - 0.5) * spb)
+    assert env_db[b] > env_db[a]  # a riser rises
+    assert mid("False drop (silence)") < mid("Breakdown") and abs(mid("Drop")) < 1e-6

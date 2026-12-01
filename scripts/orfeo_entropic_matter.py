@@ -139,9 +139,11 @@ def euclid(k: int, n: int, rotate: int = 0) -> list[int]:
 # smooth gain envelope before mastering, so the limiter cannot flatten the
 # arrangement's macro-dynamics (drop vs breakdown).
 SECTION_ENERGY_DB = {
-    "Intro (hypnotic)": (-7.0, -5.0), "Build I": (-5.0, -2.0), "Groove A": (-1.5, -1.5),
-    "False drop (silence)": (-9.0, -12.0), "Groove B": (-1.5, -1.0), "Breakdown": (-6.0, -6.0),
-    "Build II (riser)": (-6.0, 0.0), "Drop": (0.0, 0.0), "Outro (deconstruct)": (-2.0, -14.0),
+    # Trims measured against the mastered result: sections without kick/bass are
+    # not touched by the limiter, so they need positive trims to stay audible.
+    "Intro (hypnotic)": (1.0, 3.0), "Build I": (-5.0, -2.0), "Groove A": (-1.5, -1.5),
+    "False drop (silence)": (-9.0, -12.0), "Groove B": (-1.5, -1.0), "Breakdown": (3.5, 3.5),
+    "Build II (riser)": (-3.0, 2.0), "Drop": (0.0, 0.0), "Outro (deconstruct)": (-2.0, -14.0),
 }
 
 # (name, bars at 192, layers, cutoff start, cutoff end)
@@ -368,7 +370,8 @@ def _voice(name: str, pitch: int, vel: int, n: int, sr: int, rng: np.random.Gene
     a = vel / 127.0
     if name == "kick":
         f = 45 + 105 * np.exp(-t * 38)
-        return a * np.sin(2 * np.pi * np.cumsum(f) / sr) * np.exp(-t * 7)
+        k = np.sin(2 * np.pi * np.cumsum(f) / sr) * np.exp(-t * 7)
+        return a * np.tanh(3.0 * k) / np.tanh(3.0)  # soft clip: lowers the kick's peak-to-loudness ratio
     if name in ("perc5", "poly7", "hats"):
         noise = rng.standard_normal(n)
         decay = {"perc5": 30, "poly7": 45, "hats": 90}[name]
@@ -454,7 +457,7 @@ def render_stems(comp: Composition) -> dict[str, np.ndarray]:
 # ─────────────────────────────────────────────────────────────────────
 # Mastering to the acoustic targets
 # ─────────────────────────────────────────────────────────────────────
-def _tp_limiter(x: np.ndarray, sr: int, ceiling_db: float, oversample: int = 4) -> np.ndarray:
+def _tp_limiter(x: np.ndarray, sr: int, ceiling_db: float, oversample: int = 4, gains: list | None = None) -> np.ndarray:
     """Look-ahead brickwall limiter with inter-sample (true-peak) detection."""
     from scipy.ndimage import minimum_filter1d, uniform_filter1d
     from scipy.signal import resample_poly
@@ -476,7 +479,24 @@ def _tp_limiter(x: np.ndarray, sr: int, ceiling_db: float, oversample: int = 4) 
     g = minimum_filter1d(g, size=rel, origin=-(rel // 2) + 1 if rel > 1 else 0, mode="nearest")
     g = uniform_filter1d(g, size=la, mode="nearest")
     g = np.minimum(g, minimum_filter1d(need, size=2 * la + 1, mode="nearest"))
+    if gains is not None:
+        gains.append(g.astype(np.float32))
     return (x * g[:, None].astype(x.dtype)).astype(x.dtype, copy=False)
+
+
+def _bus_clip(x: np.ndarray, ceiling_db: float, knee_db: float = 3.0) -> np.ndarray:
+    """Soft clipper before the limiter: linear below (ceiling - knee), tanh-rounded above.
+
+    Takes the shortest peaks (kick transients) so the look-ahead limiter does
+    not have to pull whole bars down; the limiter still guarantees true peak.
+    """
+    t = 10 ** ((ceiling_db - knee_db) / 20)
+    span = 10 ** (ceiling_db / 20) * 1.25 - t
+    a = np.abs(x)
+    over = a > t
+    y = x.copy()
+    y[over] = np.sign(x[over]) * (t + span * np.tanh((a[over] - t) / span))
+    return y
 
 
 def master(mix: np.ndarray, spec: PieceSpec) -> tuple[np.ndarray, dict[str, Any]]:
@@ -488,8 +508,11 @@ def master(mix: np.ndarray, spec: PieceSpec) -> tuple[np.ndarray, dict[str, Any]
     pre = float(meter.integrated_loudness(mix))
     gain_db = spec.target_lufs - pre
     out, lufs, history = mix, pre, []
+    gains: list = []
     for _ in range(16):
-        out = _tp_limiter(mix * 10 ** (gain_db / 20), spec.sample_rate, spec.true_peak_ceiling_dbtp)
+        gains.clear()
+        out = _tp_limiter(_bus_clip(mix * 10 ** (gain_db / 20), spec.true_peak_ceiling_dbtp),
+                          spec.sample_rate, spec.true_peak_ceiling_dbtp, gains=gains)
         lufs = float(meter.integrated_loudness(out))
         history.append({"gain_db": round(gain_db, 3), "lufs": round(lufs, 3)})
         if abs(lufs - spec.target_lufs) <= 0.1:
@@ -501,7 +524,16 @@ def master(mix: np.ndarray, spec: PieceSpec) -> tuple[np.ndarray, dict[str, Any]
         out = out * (ceiling / tp)
         lufs = float(meter.integrated_loudness(out))
         history.append({"static_trim_db": round(20 * math.log10(ceiling / tp), 3), "lufs": round(lufs, 3)})
-    return out, {"pre_master_lufs": round(pre, 2), "iterations": history}
+    # Total peak reduction of the whole stage (clipper + limiter + any trim), measured
+    # on 10 ms peak envelopes of the gained input vs the output -- not just the limiter.
+    from scipy.ndimage import maximum_filter1d
+    w = max(1, int(0.010 * spec.sample_rate))
+    pre_env = maximum_filter1d(np.abs(mix * 10 ** (gain_db / 20)).max(axis=1), size=w)
+    post_env = maximum_filter1d(np.abs(out).max(axis=1), size=w)
+    audible = pre_env > 10 ** (-60 / 20)
+    gr_db = np.where(audible, 20 * np.log10(np.maximum(pre_env, 1e-9) / np.maximum(post_env, 1e-9)), 0.0)
+    gr_db = np.maximum(gr_db, 0.0).astype(np.float32)
+    return out, {"pre_master_lufs": round(pre, 2), "iterations": history, "_gain_reduction_db": gr_db}
 
 
 def short_term_loudness(x: np.ndarray, sr: int, win_s: float = 3.0, hop_s: float = 1.0) -> list[float]:
@@ -680,6 +712,15 @@ def produce(out_dir: Path, spec: PieceSpec | None = None, render_audio: bool = T
             stem_files.append(p)
         mix = sum(stems.values())
         mastered, mreport = master(mix, spec)
+        gr = mreport.pop("_gain_reduction_db")
+        spb_s = spec.seconds_per_bar * spec.sample_rate
+        limiter_gr = {}
+        for sec in comp.sections:
+            seg = gr[int(sec.start_bar * spb_s): int((sec.start_bar + sec.bars) * spb_s)]
+            if len(seg):
+                limiter_gr[sec.name] = {"mean_db": round(float(seg.mean()), 2),
+                                        "p95_db": round(float(np.percentile(seg, 95)), 2)}
+        report["master_peak_reduction_db"] = limiter_gr
         master_path = out_dir / "entropic_matter_master.wav"
         # true-peak: mastered by master() with an oversampled true-peak limiter.
         sf.write(str(master_path), mastered, spec.sample_rate, subtype="PCM_24")
@@ -718,13 +759,21 @@ def produce(out_dir: Path, spec: PieceSpec | None = None, render_audio: bool = T
             return float(np.median(vals)) if vals else None
 
         drop, brk = section_median("Drop"), section_median("Breakdown")
-        crest = report["dynamics"]["crest_factor_db"]
         contrast = None if drop is None or brk is None else round(drop - brk, 2)
         crit["macro_dynamics"] = {
-            "status": ("NOT_TESTED" if contrast is None else
-                       "PASS_VERIFIED" if contrast >= 2.0 and crest is not None and crest >= 8.0 else "FAIL"),
-            "drop_minus_breakdown_lu": contrast, "crest_factor_db": crest,
-            "rule": "median short-term loudness of Drop >= Breakdown + 2 LU, and crest factor >= 8 dB"}
+            "status": ("NOT_TESTED" if contrast is None else "PASS_VERIFIED" if 2.0 <= contrast <= 10.0 else "FAIL"),
+            "drop_minus_breakdown_lu": contrast,
+            "rule": "Drop median short-term loudness 2..10 LU above Breakdown (contrast, yet audible)"}
+        worst = max(limiter_gr.items(), key=lambda kv: kv[1]["mean_db"]) if limiter_gr else None
+        crit["limiting_not_excessive"] = {
+            "status": ("NOT_TESTED" if worst is None else
+                       "PASS_VERIFIED" if worst[1]["mean_db"] <= 6.0 and worst[1]["p95_db"] <= 12.0 else "FAIL"),
+            "worst_section": worst[0] if worst else None, **(worst[1] if worst else {}),
+            "rule": "total peak reduction of the master stage (bus clipper + true-peak limiter, 10 ms peak "
+                    "envelopes in vs out) in the most reduced section: mean <= 6 dB and p95 <= 12 dB "
+                    "(beyond that, pumping and flattened transients)",
+            "note": "crest factor is reported but not gated: at -1 dBTP and -9 LUFS the peak-to-loudness "
+                    "ratio is ~8 dB by construction"}
 
         if detect_key:
             hb = stems["bass"] + stems["pad"] + stems["arp"] + stems["lead"]
