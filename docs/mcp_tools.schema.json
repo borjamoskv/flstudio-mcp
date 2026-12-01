@@ -1,0 +1,4819 @@
+{
+  "canonical_status": [
+    "PASS_VERIFIED",
+    "FAIL",
+    "BLOCKED",
+    "UNSUPPORTED",
+    "SIMULATED",
+    "NOT_TESTED"
+  ],
+  "server": "FLStudio-MCP-Bridge",
+  "tool_count": 100,
+  "tools": {
+    "fl_align_multitrack_stems_phase": {
+      "input_schema": {
+        "properties": {
+          "allow_polarity_invert": {
+            "default": true,
+            "title": "Allow Polarity Invert",
+            "type": "boolean"
+          },
+          "max_duration_sec": {
+            "default": 4.0,
+            "title": "Max Duration Sec",
+            "type": "number"
+          },
+          "max_search_ms": {
+            "default": 15.0,
+            "title": "Max Search Ms",
+            "type": "number"
+          },
+          "output_wav": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Output Wav"
+          },
+          "reference_wav": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Reference Wav"
+          },
+          "secondary_wav": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Secondary Wav"
+          }
+        },
+        "title": "fl_align_multitrack_stems_phaseArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_align_multitrack_stems_phaseOutput",
+        "type": "object"
+      },
+      "summary": "Measures and remediates destructive acoustic comb-filtering and phase cancellation between layered stems:",
+      "transactional": false
+    },
+    "fl_analyze_audio_spectrum": {
+      "input_schema": {
+        "properties": {
+          "file_path": {
+            "title": "File Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file_path"
+        ],
+        "title": "fl_analyze_audio_spectrumArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_analyze_audio_spectrumOutput",
+        "type": "object"
+      },
+      "summary": "Performs comprehensive spectral, loudness (ITU-R BS.1770 / EBU R128),",
+      "transactional": false
+    },
+    "fl_apply_exergic_mixer_matrix": {
+      "input_schema": {
+        "properties": {
+          "dry_run": {
+            "default": false,
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "idempotency_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Idempotency Key"
+          }
+        },
+        "title": "fl_apply_exergic_mixer_matrixArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_apply_exergic_mixer_matrixOutput",
+        "type": "object"
+      },
+      "summary": "Injects the complete 7-track C5-REAL Exergic Mixing Matrix into FL Studio 2025:",
+      "transactional": true
+    },
+    "fl_apply_psychoacoustic_noise_shaping_dither": {
+      "input_schema": {
+        "properties": {
+          "input_wav": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Input Wav"
+          },
+          "max_duration_sec": {
+            "default": 4.0,
+            "title": "Max Duration Sec",
+            "type": "number"
+          },
+          "noise_shaping": {
+            "default": true,
+            "title": "Noise Shaping",
+            "type": "boolean"
+          },
+          "output_wav": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Output Wav"
+          },
+          "stochastic_resonance_boost": {
+            "default": 0.0,
+            "title": "Stochastic Resonance Boost",
+            "type": "number"
+          },
+          "target_bit_depth": {
+            "default": 16,
+            "title": "Target Bit Depth",
+            "type": "integer"
+          }
+        },
+        "title": "fl_apply_psychoacoustic_noise_shaping_ditherArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_apply_psychoacoustic_noise_shaping_ditherOutput",
+        "type": "object"
+      },
+      "summary": "Applies Lipshitz-Vanderkooy psychoacoustically noise-shaped TPDF dithering and stochastic resonance:",
+      "transactional": false
+    },
+    "fl_audit_shm_telemetry": {
+      "input_schema": {
+        "properties": {},
+        "title": "fl_audit_shm_telemetryArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_audit_shm_telemetryOutput",
+        "type": "object"
+      },
+      "summary": "Reads the real-time FL Studio telemetry from the POSIX Shared Memory ring-buffer",
+      "transactional": false
+    },
+    "fl_balag_omega_produce": {
+      "input_schema": {
+        "properties": {
+          "bars": {
+            "default": 8,
+            "title": "Bars",
+            "type": "integer"
+          },
+          "bpm": {
+            "default": 116.0,
+            "title": "Bpm",
+            "type": "number"
+          },
+          "compile_flp": {
+            "default": true,
+            "title": "Compile Flp",
+            "type": "boolean"
+          },
+          "compile_midi": {
+            "default": true,
+            "title": "Compile Midi",
+            "type": "boolean"
+          },
+          "key": {
+            "default": "A Major",
+            "title": "Key",
+            "type": "string"
+          },
+          "scale_scl": {
+            "default": "babylon60_just_intonation_12.scl",
+            "title": "Scale Scl",
+            "type": "string"
+          },
+          "studio_preset": {
+            "default": "borja_moskv_motorik",
+            "title": "Studio Preset",
+            "type": "string"
+          },
+          "title": {
+            "default": "Balag_Omega_Unified",
+            "title": "Title",
+            "type": "string"
+          },
+          "use_analog_stems": {
+            "default": true,
+            "title": "Use Analog Stems",
+            "type": "boolean"
+          },
+          "use_balag_dsp": {
+            "default": true,
+            "title": "Use Balag Dsp",
+            "type": "boolean"
+          },
+          "use_kish_neural_timbre": {
+            "default": true,
+            "title": "Use Kish Neural Timbre",
+            "type": "boolean"
+          }
+        },
+        "title": "fl_balag_omega_produceArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_balag_omega_produceOutput",
+        "type": "object"
+      },
+      "summary": "Orquestador Musical Unificado (BALAG-OMEGA):",
+      "transactional": false
+    },
+    "fl_calculate_microtonal_retuning": {
+      "input_schema": {
+        "properties": {
+          "temperament": {
+            "default": "just_intonation_5limit",
+            "title": "Temperament",
+            "type": "string"
+          }
+        },
+        "title": "fl_calculate_microtonal_retuningArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_calculate_microtonal_retuningOutput",
+        "type": "object"
+      },
+      "summary": "Calculates cent-level pitch deviations and 14-bit pitch bend offsets for",
+      "transactional": false
+    },
+    "fl_calculate_sensory_dissonance": {
+      "input_schema": {
+        "properties": {
+          "f1": {
+            "title": "F1",
+            "type": "number"
+          },
+          "f2": {
+            "title": "F2",
+            "type": "number"
+          }
+        },
+        "required": [
+          "f1",
+          "f2"
+        ],
+        "title": "fl_calculate_sensory_dissonanceArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_calculate_sensory_dissonanceOutput",
+        "type": "object"
+      },
+      "summary": "Calculates the psychoacoustic sensory dissonance between two frequencies (Hz)",
+      "transactional": false
+    },
+    "fl_calibrate_spectral_match_eq": {
+      "input_schema": {
+        "properties": {
+          "input_wav": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Input Wav"
+          },
+          "max_boost_cut_db": {
+            "default": 5.0,
+            "title": "Max Boost Cut Db",
+            "type": "number"
+          },
+          "output_wav": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Output Wav"
+          },
+          "reference_wav": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Reference Wav"
+          },
+          "target_curve": {
+            "default": "pink_noise_1overf",
+            "title": "Target Curve",
+            "type": "string"
+          }
+        },
+        "title": "fl_calibrate_spectral_match_eqArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_calibrate_spectral_match_eqOutput",
+        "type": "object"
+      },
+      "summary": "Calibrates mix audio against a target spectral profile (1/f Pink Noise or reference track)",
+      "transactional": false
+    },
+    "fl_carve_psychoacoustic_masking": {
+      "input_schema": {
+        "properties": {
+          "name_a": {
+            "default": "Kick",
+            "title": "Name A",
+            "type": "string"
+          },
+          "name_b": {
+            "default": "Bass",
+            "title": "Name B",
+            "type": "string"
+          },
+          "stem_a_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Stem A Path"
+          },
+          "stem_b_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Stem B Path"
+          }
+        },
+        "title": "fl_carve_psychoacoustic_maskingArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_carve_psychoacoustic_maskingOutput",
+        "type": "object"
+      },
+      "summary": "Analyzes mutual auditory spectral masking across the 24 Bark critical bands (Zwicker model)",
+      "transactional": false
+    },
+    "fl_catalog_music_bounces": {
+      "input_schema": {
+        "properties": {
+          "follow_symlinks": {
+            "default": true,
+            "title": "Follow Symlinks",
+            "type": "boolean"
+          }
+        },
+        "title": "fl_catalog_music_bouncesArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_catalog_music_bouncesOutput",
+        "type": "object"
+      },
+      "summary": "Catalogs and audits all exported audio, stems, and MIDI projects in ~/Music/FL Studio Bounces/",
+      "transactional": false
+    },
+    "fl_channel_rack_control": {
+      "input_schema": {
+        "properties": {
+          "action": {
+            "default": "select",
+            "title": "Action",
+            "type": "string"
+          },
+          "channel_index": {
+            "title": "Channel Index",
+            "type": "integer"
+          },
+          "dry_run": {
+            "default": false,
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "idempotency_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Idempotency Key"
+          },
+          "value": {
+            "default": true,
+            "title": "Value",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "channel_index"
+        ],
+        "title": "fl_channel_rack_controlArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_channel_rack_controlOutput",
+        "type": "object"
+      },
+      "summary": "Channel Rack control with read-back. channel_index: 0 .. channelCount-1 (checked in FL).",
+      "transactional": true
+    },
+    "fl_commit_causal_mix_transaction": {
+      "input_schema": {
+        "properties": {
+          "execute_midi": {
+            "default": true,
+            "title": "Execute Midi",
+            "type": "boolean"
+          },
+          "mutations": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Mutations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "mutations"
+        ],
+        "title": "fl_commit_causal_mix_transactionArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_commit_causal_mix_transactionOutput",
+        "type": "object"
+      },
+      "summary": "Executes an ACID transactional mutation on the FL Studio mixer routing DAG.",
+      "transactional": false
+    },
+    "fl_compile_flp_project": {
+      "input_schema": {
+        "properties": {
+          "output_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Output Path"
+          }
+        },
+        "title": "fl_compile_flp_projectArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_compile_flp_projectOutput",
+        "type": "object"
+      },
+      "summary": "Compiles a complete, native FL Studio Project (.flp) binary file from pure Python",
+      "transactional": false
+    },
+    "fl_compile_multitrack_stems_flp": {
+      "input_schema": {
+        "properties": {
+          "bpm": {
+            "default": 112.0,
+            "title": "Bpm",
+            "type": "number"
+          },
+          "output_flp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Output Flp"
+          },
+          "project_title": {
+            "default": "Dark Cyber Flamenco Multitrack Session",
+            "title": "Project Title",
+            "type": "string"
+          },
+          "stems_dir": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Stems Dir"
+          }
+        },
+        "title": "fl_compile_multitrack_stems_flpArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_compile_multitrack_stems_flpOutput",
+        "type": "object"
+      },
+      "summary": "Compiles an autopoietic native binary FL Studio Project (.flp) directly linking WAV stems",
+      "transactional": false
+    },
+    "fl_compile_playlist_arrangement": {
+      "input_schema": {
+        "properties": {
+          "bpm": {
+            "default": 112.0,
+            "title": "Bpm",
+            "type": "number"
+          },
+          "output_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Output Path"
+          }
+        },
+        "title": "fl_compile_playlist_arrangementArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_compile_playlist_arrangementOutput",
+        "type": "object"
+      },
+      "summary": "Compiles a complete 64-bar multi-section song arrangement (Intro, Bulerías Verse, Cyber Drop,",
+      "transactional": false
+    },
+    "fl_compose_algorithmic_modal_counterpoint": {
+      "input_schema": {
+        "properties": {
+          "bars": {
+            "default": 12,
+            "title": "Bars",
+            "type": "integer"
+          },
+          "cantus_firmus_mode": {
+            "default": "dorian",
+            "title": "Cantus Firmus Mode",
+            "type": "string"
+          },
+          "counterpoint_position": {
+            "default": "above",
+            "title": "Counterpoint Position",
+            "type": "string"
+          },
+          "output_fsc": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Output Fsc"
+          },
+          "output_midi": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Output Midi"
+          }
+        },
+        "title": "fl_compose_algorithmic_modal_counterpointArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_compose_algorithmic_modal_counterpointOutput",
+        "type": "object"
+      },
+      "summary": "Composes strict First-Species modal counterpoint based on Johann Joseph Fux's *Gradus ad Parnassum* (1725).",
+      "transactional": false
+    },
+    "fl_convolve_acoustic_space": {
+      "input_schema": {
+        "properties": {
+          "input_wav": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Input Wav"
+          },
+          "output_wav": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Output Wav"
+          },
+          "room_profile": {
+            "default": "alhambra_flamenco_cave",
+            "title": "Room Profile",
+            "type": "string"
+          },
+          "wet_mix": {
+            "default": 0.35,
+            "title": "Wet Mix",
+            "type": "number"
+          }
+        },
+        "title": "fl_convolve_acoustic_spaceArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_convolve_acoustic_spaceOutput",
+        "type": "object"
+      },
+      "summary": "Convolves an audio stem with a physical room impulse response (Sabine RT60 + specular early reflections).",
+      "transactional": false
+    },
+    "fl_decompile_binary_preset": {
+      "input_schema": {
+        "properties": {
+          "file_path": {
+            "title": "File Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file_path"
+        ],
+        "title": "fl_decompile_binary_presetArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_decompile_binary_presetOutput",
+        "type": "object"
+      },
+      "summary": "Decompiles and parses raw FL Studio binary project (.flp) or plugin preset (.fst)",
+      "transactional": false
+    },
+    "fl_deconvolve_homomorphic_cepstrum": {
+      "input_schema": {
+        "properties": {
+          "formant_emphasis_db": {
+            "default": 6.0,
+            "title": "Formant Emphasis Db",
+            "type": "number"
+          },
+          "input_wav": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Input Wav"
+          },
+          "max_duration_sec": {
+            "default": 4.0,
+            "title": "Max Duration Sec",
+            "type": "number"
+          },
+          "output_wav": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Output Wav"
+          },
+          "quefrency_cutoff_ms": {
+            "default": 2.8,
+            "title": "Quefrency Cutoff Ms",
+            "type": "number"
+          },
+          "resonance_source_wav": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Resonance Source Wav"
+          }
+        },
+        "title": "fl_deconvolve_homomorphic_cepstrumArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_deconvolve_homomorphic_cepstrumOutput",
+        "type": "object"
+      },
+      "summary": "Oppenheim homomorphic cepstral deconvolution and acoustic body resonance transfer:",
+      "transactional": false
+    },
+    "fl_decorrelate_spatial_ambisonics": {
+      "input_schema": {
+        "properties": {
+          "cascaded_stages": {
+            "default": 2,
+            "title": "Cascaded Stages",
+            "type": "integer"
+          },
+          "diffuse_amount": {
+            "default": 0.4,
+            "title": "Diffuse Amount",
+            "type": "number"
+          },
+          "input_wav": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Input Wav"
+          },
+          "output_wav": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Output Wav"
+          }
+        },
+        "title": "fl_decorrelate_spatial_ambisonicsArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_decorrelate_spatial_ambisonicsOutput",
+        "type": "object"
+      },
+      "summary": "Applies multi-channel orthogonal Schroeder all-pass delay lattice decorrelation to an Ambisonics",
+      "transactional": false
+    },
+    "fl_demix_multitrack_nmf_blind": {
+      "input_schema": {
+        "properties": {
+          "input_wav": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Input Wav"
+          },
+          "nmf_iterations": {
+            "default": 25,
+            "title": "Nmf Iterations",
+            "type": "integer"
+          },
+          "num_components": {
+            "default": 6,
+            "title": "Num Components",
+            "type": "integer"
+          },
+          "output_dir": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Output Dir"
+          }
+        },
+        "title": "fl_demix_multitrack_nmf_blindArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_demix_multitrack_nmf_blindOutput",
+        "type": "object"
+      },
+      "summary": "Decomposes a full audio mix into 4 discrete perceptual production stems (Drums, Bass, Tonal Harmonics, Air)",
+      "transactional": false
+    },
+    "fl_denoise_wavelet_packet_transform": {
+      "input_schema": {
+        "properties": {
+          "input_wav": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Input Wav"
+          },
+          "levels": {
+            "default": 4,
+            "title": "Levels",
+            "type": "integer"
+          },
+          "max_duration_sec": {
+            "default": 4.0,
+            "title": "Max Duration Sec",
+            "type": "number"
+          },
+          "output_wav": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Output Wav"
+          },
+          "soft_threshold": {
+            "default": true,
+            "title": "Soft Threshold",
+            "type": "boolean"
+          },
+          "threshold_multiplier": {
+            "default": 1.25,
+            "title": "Threshold Multiplier",
+            "type": "number"
+          }
+        },
+        "title": "fl_denoise_wavelet_packet_transformArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_denoise_wavelet_packet_transformOutput",
+        "type": "object"
+      },
+      "summary": "Multi-scale discrete wavelet transform (DWT) audio denoiser & transient separator:",
+      "transactional": false
+    },
+    "fl_deploy_custom_piano_roll_script": {
+      "input_schema": {
+        "properties": {
+          "code_content": {
+            "title": "Code Content",
+            "type": "string"
+          },
+          "overwrite": {
+            "default": false,
+            "title": "Overwrite",
+            "type": "boolean"
+          },
+          "script_name": {
+            "title": "Script Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "script_name",
+          "code_content"
+        ],
+        "title": "fl_deploy_custom_piano_roll_scriptArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_deploy_custom_piano_roll_scriptOutput",
+        "type": "object"
+      },
+      "summary": "Deploys a Piano Roll script into FL Studio's 'Piano roll scripts' folder.",
+      "transactional": false
+    },
+    "fl_diagnose_daw_health_kernel": {
+      "input_schema": {
+        "properties": {},
+        "title": "fl_diagnose_daw_health_kernelArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_diagnose_daw_health_kernelOutput",
+        "type": "object"
+      },
+      "summary": "Performs deep kernel-level inspection of FL Studio (OsxFL) on macOS without",
+      "transactional": false
+    },
+    "fl_encode_ambisonics_bformat": {
+      "input_schema": {
+        "properties": {
+          "azimuth_deg": {
+            "default": 45.0,
+            "title": "Azimuth Deg",
+            "type": "number"
+          },
+          "distance_m": {
+            "default": 2.0,
+            "title": "Distance M",
+            "type": "number"
+          },
+          "elevation_deg": {
+            "default": 0.0,
+            "title": "Elevation Deg",
+            "type": "number"
+          },
+          "input_wav": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Input Wav"
+          },
+          "output_wav": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Output Wav"
+          },
+          "rotate_pitch_deg": {
+            "default": 0.0,
+            "title": "Rotate Pitch Deg",
+            "type": "number"
+          },
+          "rotate_roll_deg": {
+            "default": 0.0,
+            "title": "Rotate Roll Deg",
+            "type": "number"
+          },
+          "rotate_yaw_deg": {
+            "default": 0.0,
+            "title": "Rotate Yaw Deg",
+            "type": "number"
+          }
+        },
+        "title": "fl_encode_ambisonics_bformatArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_encode_ambisonics_bformatOutput",
+        "type": "object"
+      },
+      "summary": "Encodes mono/stereo audio stems into 1st-Order Ambisonics (FOA) B-format (ambiX ACN-SN3D)",
+      "transactional": false
+    },
+    "fl_encode_higher_order_ambisonics_hoa3": {
+      "input_schema": {
+        "properties": {
+          "azimuth_deg": {
+            "default": 45.0,
+            "title": "Azimuth Deg",
+            "type": "number"
+          },
+          "binaural_decode": {
+            "default": true,
+            "title": "Binaural Decode",
+            "type": "boolean"
+          },
+          "elevation_deg": {
+            "default": 15.0,
+            "title": "Elevation Deg",
+            "type": "number"
+          },
+          "input_wav": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Input Wav"
+          },
+          "max_duration_sec": {
+            "default": 4.0,
+            "title": "Max Duration Sec",
+            "type": "number"
+          },
+          "output_wav": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Output Wav"
+          }
+        },
+        "title": "fl_encode_higher_order_ambisonics_hoa3Arguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_encode_higher_order_ambisonics_hoa3Output",
+        "type": "object"
+      },
+      "summary": "Encodes audio into 3rd-Order Higher-Order Ambisonics (HOA3, 16 channels, ACN-SN3D)",
+      "transactional": false
+    },
+    "fl_export_web_audio_hud": {
+      "input_schema": {
+        "properties": {},
+        "title": "fl_export_web_audio_hudArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_export_web_audio_hudOutput",
+        "type": "object"
+      },
+      "summary": "Exports a standalone, reactive HTML5 Web Audio cockpit & visualizer",
+      "transactional": false
+    },
+    "fl_extract_harmonic_perceptual_features": {
+      "input_schema": {
+        "properties": {
+          "input_wav": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Input Wav"
+          },
+          "output_json": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Output Json"
+          },
+          "top_candidates": {
+            "default": 3,
+            "title": "Top Candidates",
+            "type": "integer"
+          }
+        },
+        "title": "fl_extract_harmonic_perceptual_featuresArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_extract_harmonic_perceptual_featuresOutput",
+        "type": "object"
+      },
+      "summary": "Performs psychoacoustic Music Information Retrieval (MIR) feature extraction:",
+      "transactional": false
+    },
+    "fl_generate_air_moon_safari_multitrack": {
+      "input_schema": {
+        "properties": {
+          "bpm": {
+            "default": 88.0,
+            "title": "Bpm",
+            "type": "number"
+          }
+        },
+        "title": "fl_generate_air_moon_safari_multitrackArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_generate_air_moon_safari_multitrackOutput",
+        "type": "object"
+      },
+      "summary": "Generates full 3-track Space-Pop arrangement (Rhodes, Minimoog, Solina Strings) in the style of AIR.",
+      "transactional": false
+    },
+    "fl_generate_dark_cyber_flamenco": {
+      "input_schema": {
+        "properties": {
+          "bars": {
+            "default": 64,
+            "title": "Bars",
+            "type": "integer"
+          }
+        },
+        "title": "fl_generate_dark_cyber_flamencoArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_generate_dark_cyber_flamencoOutput",
+        "type": "object"
+      },
+      "summary": "Generates the complete 64-bar 'Dark Cyber-Flamenco' (Synthwave x Flamenco Oscuro, 112 BPM)",
+      "transactional": false
+    },
+    "fl_generate_euclidean_rhythm": {
+      "input_schema": {
+        "properties": {
+          "bars": {
+            "default": 8,
+            "title": "Bars",
+            "type": "integer"
+          },
+          "bpm": {
+            "default": 112.0,
+            "title": "Bpm",
+            "type": "number"
+          },
+          "note_number": {
+            "default": 69,
+            "title": "Note Number",
+            "type": "integer"
+          },
+          "pulses": {
+            "default": 7,
+            "title": "Pulses",
+            "type": "integer"
+          },
+          "steps": {
+            "default": 12,
+            "title": "Steps",
+            "type": "integer"
+          },
+          "swing_percent": {
+            "default": 62.0,
+            "title": "Swing Percent",
+            "type": "number"
+          },
+          "track_name": {
+            "default": "Palmas Bulerias",
+            "title": "Track Name",
+            "type": "string"
+          }
+        },
+        "title": "fl_generate_euclidean_rhythmArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_generate_euclidean_rhythmOutput",
+        "type": "object"
+      },
+      "summary": "Generates microtonal Euclidean polyrhythm MIDI clips using the Bjorklund E(k, n) algorithm",
+      "transactional": false
+    },
+    "fl_generate_fsc_score": {
+      "input_schema": {
+        "properties": {
+          "bars": {
+            "default": 4,
+            "title": "Bars",
+            "type": "integer"
+          },
+          "output_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Output Path"
+          },
+          "root_pitch": {
+            "default": 50,
+            "title": "Root Pitch",
+            "type": "integer"
+          }
+        },
+        "title": "fl_generate_fsc_scoreArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_generate_fsc_scoreOutput",
+        "type": "object"
+      },
+      "summary": "Generates a native FL Studio Piano Roll Score (.fsc) binary file matching",
+      "transactional": false
+    },
+    "fl_generate_maceo_plex_kick": {
+      "input_schema": {
+        "properties": {
+          "bpm": {
+            "default": 124.0,
+            "title": "Bpm",
+            "type": "number"
+          },
+          "fundamental_hz": {
+            "default": 43.65,
+            "title": "Fundamental Hz",
+            "type": "number"
+          },
+          "length_bars": {
+            "default": 4,
+            "title": "Length Bars",
+            "type": "integer"
+          }
+        },
+        "title": "fl_generate_maceo_plex_kickArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_generate_maceo_plex_kickOutput",
+        "type": "object"
+      },
+      "summary": "Generates an authentic Maceo Plex Melodic Techno kick drum + sub-rumble pattern",
+      "transactional": false
+    },
+    "fl_generate_midi_cc_automation": {
+      "input_schema": {
+        "properties": {
+          "bars": {
+            "default": 4,
+            "title": "Bars",
+            "type": "integer"
+          },
+          "bpm": {
+            "default": 112.0,
+            "title": "Bpm",
+            "type": "number"
+          },
+          "curve_type": {
+            "default": "all",
+            "title": "Curve Type",
+            "type": "string"
+          }
+        },
+        "title": "fl_generate_midi_cc_automationArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_generate_midi_cc_automationOutput",
+        "type": "object"
+      },
+      "summary": "Generates high-resolution continuous MIDI CC and 14-bit Pitch Bend curves:",
+      "transactional": false
+    },
+    "fl_generate_satin_jackets_penrose": {
+      "input_schema": {
+        "properties": {
+          "bpm": {
+            "default": 116.0,
+            "title": "Bpm",
+            "type": "number"
+          }
+        },
+        "title": "fl_generate_satin_jackets_penroseArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_generate_satin_jackets_penroseOutput",
+        "type": "object"
+      },
+      "summary": "Generates Satin Jackets infinite non-resolving Penrose Stair chord loop (Abmaj7 -> Bb9 -> Cm9 -> Fm9)",
+      "transactional": false
+    },
+    "fl_generate_scala_tunings": {
+      "input_schema": {
+        "properties": {
+          "temperament": {
+            "default": "all",
+            "title": "Temperament",
+            "type": "string"
+          }
+        },
+        "title": "fl_generate_scala_tuningsArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_generate_scala_tuningsOutput",
+        "type": "object"
+      },
+      "summary": "Writes Scala (.scl) profiles plus a default A440 keyboard map (.kbm) into FL",
+      "transactional": false
+    },
+    "fl_generate_sytrus_microtonal_preset": {
+      "input_schema": {
+        "properties": {},
+        "title": "fl_generate_sytrus_microtonal_presetArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_generate_sytrus_microtonal_presetOutput",
+        "type": "object"
+      },
+      "summary": "Generates and installs native microtonal Scala tunings (.scl, .kbm) and",
+      "transactional": false
+    },
+    "fl_get_live_telemetry": {
+      "input_schema": {
+        "properties": {},
+        "title": "fl_get_live_telemetryArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_get_live_telemetryOutput",
+        "type": "object"
+      },
+      "summary": "Returns FL Studio telemetry written by the controller script into the private",
+      "transactional": false
+    },
+    "fl_handshake": {
+      "input_schema": {
+        "properties": {},
+        "title": "fl_handshakeArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_handshakeOutput",
+        "type": "object"
+      },
+      "summary": "Bidirectional handshake with the FL Studio controller script. Returns the",
+      "transactional": false
+    },
+    "fl_health_check": {
+      "input_schema": {
+        "properties": {},
+        "title": "fl_health_checkArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_health_checkOutput",
+        "type": "object"
+      },
+      "summary": "Runtime diagnostics: verifies FL Studio app, CoreMIDI virtual port,",
+      "transactional": false
+    },
+    "fl_humanize_groove_causal": {
+      "input_schema": {
+        "properties": {
+          "drift_amount": {
+            "default": 0.4,
+            "title": "Drift Amount",
+            "type": "number"
+          },
+          "groove_depth": {
+            "default": 0.65,
+            "title": "Groove Depth",
+            "type": "number"
+          },
+          "input_fsc": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Input Fsc"
+          },
+          "output_fsc": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Output Fsc"
+          },
+          "random_seed": {
+            "default": 42,
+            "title": "Random Seed",
+            "type": "integer"
+          },
+          "style": {
+            "default": "bulerias_flamenco",
+            "title": "Style",
+            "type": "string"
+          }
+        },
+        "title": "fl_humanize_groove_causalArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_humanize_groove_causalOutput",
+        "type": "object"
+      },
+      "summary": "Humanizes score note events using 12-beat Bulerías compás metric micro-timing and Voss-Clarke 1/f",
+      "transactional": false
+    },
+    "fl_inspect_binary_header": {
+      "input_schema": {
+        "properties": {
+          "file_path": {
+            "title": "File Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file_path"
+        ],
+        "title": "fl_inspect_binary_headerArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_inspect_binary_headerOutput",
+        "type": "object"
+      },
+      "summary": "Reverse-engineers and parses the binary header of an FL Studio project (.flp)",
+      "transactional": false
+    },
+    "fl_list_piano_roll_scripts": {
+      "input_schema": {
+        "properties": {},
+        "title": "fl_list_piano_roll_scriptsArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_list_piano_roll_scriptsOutput",
+        "type": "object"
+      },
+      "summary": "Lists all installed Piano Roll scripts (.py and .pyscript) in FL Studio 2025.",
+      "transactional": false
+    },
+    "fl_marker_navigation": {
+      "input_schema": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "dry_run": {
+            "default": false,
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "idempotency_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Idempotency Key"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "title": "fl_marker_navigationArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_marker_navigationOutput",
+        "type": "object"
+      },
+      "summary": "Timeline navigation verified by song position / loop mode read-back:",
+      "transactional": true
+    },
+    "fl_master_audio_ebu_r128": {
+      "input_schema": {
+        "properties": {
+          "bass_mono_crossover_hz": {
+            "default": 120.0,
+            "title": "Bass Mono Crossover Hz",
+            "type": "number"
+          },
+          "input_wav": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Input Wav"
+          },
+          "output_wav": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Output Wav"
+          },
+          "target_lufs": {
+            "default": -14.0,
+            "title": "Target Lufs",
+            "type": "number"
+          },
+          "target_true_peak_dbtp": {
+            "default": -1.0,
+            "title": "Target True Peak Dbtp",
+            "type": "number"
+          }
+        },
+        "title": "fl_master_audio_ebu_r128Arguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_master_audio_ebu_r128Output",
+        "type": "object"
+      },
+      "summary": "Applies a broadcast-grade EBU R128 / ITU-R BS.1770-4 mastering chain:",
+      "transactional": false
+    },
+    "fl_morph_spectral_cross_synthesis": {
+      "input_schema": {
+        "properties": {
+          "carrier_wav": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Carrier Wav"
+          },
+          "formant_preservation": {
+            "default": true,
+            "title": "Formant Preservation",
+            "type": "boolean"
+          },
+          "modulator_wav": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Modulator Wav"
+          },
+          "morph_factor": {
+            "default": 0.5,
+            "title": "Morph Factor",
+            "type": "number"
+          },
+          "output_wav": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Output Wav"
+          }
+        },
+        "title": "fl_morph_spectral_cross_synthesisArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_morph_spectral_cross_synthesisOutput",
+        "type": "object"
+      },
+      "summary": "Executes continuous non-stationary STFT spectral morphing between two audio streams,",
+      "transactional": false
+    },
+    "fl_mute_track": {
+      "input_schema": {
+        "properties": {
+          "dry_run": {
+            "default": false,
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "idempotency_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Idempotency Key"
+          },
+          "mute": {
+            "title": "Mute",
+            "type": "boolean"
+          },
+          "track_id": {
+            "title": "Track Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "track_id",
+          "mute"
+        ],
+        "title": "fl_mute_trackArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_mute_trackOutput",
+        "type": "object"
+      },
+      "summary": "Mutes or unmutes a mixer track and verifies with mixer.isTrackMuted.",
+      "transactional": true
+    },
+    "fl_open_project_or_midi": {
+      "input_schema": {
+        "properties": {
+          "auto_confirm": {
+            "default": true,
+            "title": "Auto Confirm",
+            "type": "boolean"
+          },
+          "file_path": {
+            "title": "File Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file_path"
+        ],
+        "title": "fl_open_project_or_midiArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_open_project_or_midiOutput",
+        "type": "object"
+      },
+      "summary": "Opens an .flp project or imports a .mid file in the installed FL Studio (macOS).",
+      "transactional": false
+    },
+    "fl_optimize_tonnetz_voice_leading": {
+      "input_schema": {
+        "properties": {
+          "bars": {
+            "default": 4,
+            "title": "Bars",
+            "type": "integer"
+          },
+          "base_progression": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Base Progression"
+          },
+          "output_fsc": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Output Fsc"
+          },
+          "target_mode": {
+            "default": "phrygian_dominant",
+            "title": "Target Mode",
+            "type": "string"
+          },
+          "transformation_cycle": {
+            "default": "PLR_hexatonic",
+            "title": "Transformation Cycle",
+            "type": "string"
+          }
+        },
+        "title": "fl_optimize_tonnetz_voice_leadingArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_optimize_tonnetz_voice_leadingOutput",
+        "type": "object"
+      },
+      "summary": "Generates and optimizes a harmonic progression on the Neo-Riemannian Tonnetz torus (P, L, R, S, N, H operators)",
+      "transactional": false
+    },
+    "fl_query_daw_window_state": {
+      "input_schema": {
+        "properties": {},
+        "title": "fl_query_daw_window_stateArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_query_daw_window_stateOutput",
+        "type": "object"
+      },
+      "summary": "Inspects macOS System Events to verify whether FL Studio 2025 ('OsxFL')",
+      "transactional": false
+    },
+    "fl_rae_audit_all_plugins": {
+      "input_schema": {
+        "properties": {
+          "plugins_root": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Plugins Root"
+          },
+          "real_io_evidence_dir": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Real Io Evidence Dir"
+          },
+          "simulation": {
+            "default": false,
+            "title": "Simulation",
+            "type": "boolean"
+          },
+          "write_artifacts": {
+            "default": true,
+            "title": "Write Artifacts",
+            "type": "boolean"
+          }
+        },
+        "title": "fl_rae_audit_all_pluginsArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_rae_audit_all_pluginsOutput",
+        "type": "object"
+      },
+      "summary": "Compara nombres instalados con las 147 fichas del catálogo. No verifica DSP.",
+      "transactional": false
+    },
+    "fl_rae_automate_flex_and_plugins_human": {
+      "input_schema": {
+        "properties": {
+          "bars": {
+            "default": 8,
+            "title": "Bars",
+            "type": "integer"
+          },
+          "bpm": {
+            "default": 120.0,
+            "title": "Bpm",
+            "type": "number"
+          },
+          "preset_style": {
+            "default": "satin_maceo_hybrid",
+            "title": "Preset Style",
+            "type": "string"
+          },
+          "send_live_midi": {
+            "default": false,
+            "title": "Send Live Midi",
+            "type": "boolean"
+          }
+        },
+        "title": "fl_rae_automate_flex_and_plugins_humanArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_rae_automate_flex_and_plugins_humanOutput",
+        "type": "object"
+      },
+      "summary": "Genera curvas de automatización humana (arcos de tensión de frase + deriva fractal 1/f)",
+      "transactional": false
+    },
+    "fl_rae_produce_andras_lindstrom_balearic_opener": {
+      "input_schema": {
+        "properties": {
+          "bpm": {
+            "default": 122.0,
+            "title": "Bpm",
+            "type": "number"
+          },
+          "key_root_hz": {
+            "default": 49.0,
+            "title": "Key Root Hz",
+            "type": "number"
+          },
+          "track_title": {
+            "default": "Borja Moskv - Yolando Moon",
+            "title": "Track Title",
+            "type": "string"
+          }
+        },
+        "title": "fl_rae_produce_andras_lindstrom_balearic_openerArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_rae_produce_andras_lindstrom_balearic_openerOutput",
+        "type": "object"
+      },
+      "summary": "Sintetiza el nuevo tema 'Borja Moskv - Yolando Moon' bajo la Matriz Híbrida Satin Jackets x Maceo Plex x AIR",
+      "transactional": false
+    },
+    "fl_rae_produce_deep_studio_laws_8_to_14": {
+      "input_schema": {
+        "properties": {
+          "bars": {
+            "default": 8,
+            "title": "Bars",
+            "type": "integer"
+          },
+          "bpm": {
+            "default": 122.0,
+            "title": "Bpm",
+            "type": "number"
+          },
+          "key_root_hz": {
+            "default": 49.0,
+            "title": "Key Root Hz",
+            "type": "number"
+          }
+        },
+        "title": "fl_rae_produce_deep_studio_laws_8_to_14Arguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_rae_produce_deep_studio_laws_8_to_14Output",
+        "type": "object"
+      },
+      "summary": "Orquesta en silicio las Leyes 8 a 14 de Ingeniería de Estudio Humano Avanzado:",
+      "transactional": false
+    },
+    "fl_rae_produce_human_masterpiece": {
+      "input_schema": {
+        "properties": {
+          "bars": {
+            "default": 8,
+            "title": "Bars",
+            "type": "integer"
+          },
+          "bpm": {
+            "default": 122.0,
+            "title": "Bpm",
+            "type": "number"
+          },
+          "key_root_hz": {
+            "default": 49.0,
+            "title": "Key Root Hz",
+            "type": "number"
+          }
+        },
+        "title": "fl_rae_produce_human_masterpieceArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_rae_produce_human_masterpieceOutput",
+        "type": "object"
+      },
+      "summary": "Orquesta en silicio las 7 Leyes RAE del Productor Humano:",
+      "transactional": false
+    },
+    "fl_rae_render_complex_arrangement_and_buildup": {
+      "input_schema": {
+        "properties": {
+          "bpm": {
+            "default": 124.0,
+            "title": "Bpm",
+            "type": "number"
+          },
+          "buildup_bars": {
+            "default": 8,
+            "title": "Buildup Bars",
+            "type": "integer"
+          },
+          "drop_bars": {
+            "default": 4,
+            "title": "Drop Bars",
+            "type": "integer"
+          },
+          "key_root_hz": {
+            "default": 49.0,
+            "title": "Key Root Hz",
+            "type": "number"
+          }
+        },
+        "title": "fl_rae_render_complex_arrangement_and_buildupArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_rae_render_complex_arrangement_and_buildupOutput",
+        "type": "object"
+      },
+      "summary": "Construye una Macro-Estructura Compleja de Canción en 6 Actos (.flp binario nativo de 88 compases)",
+      "transactional": false
+    },
+    "fl_rae_reverse_engineer_plugin": {
+      "input_schema": {
+        "properties": {
+          "plugin_name": {
+            "title": "Plugin Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plugin_name"
+        ],
+        "title": "fl_rae_reverse_engineer_pluginArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_rae_reverse_engineer_pluginOutput",
+        "type": "object"
+      },
+      "summary": "Devuelve la ficha completa de Ingeniería Inversa RAE (Real Academia Española + Reverse Audio Engine)",
+      "transactional": false
+    },
+    "fl_rae_sculpt_human_kick_and_sidechain": {
+      "input_schema": {
+        "properties": {
+          "bars": {
+            "default": 4,
+            "title": "Bars",
+            "type": "integer"
+          },
+          "bpm": {
+            "default": 122.0,
+            "title": "Bpm",
+            "type": "number"
+          },
+          "key_root_hz": {
+            "default": 49.0,
+            "title": "Key Root Hz",
+            "type": "number"
+          },
+          "kick_style": {
+            "default": "punchy_club_human",
+            "title": "Kick Style",
+            "type": "string"
+          },
+          "sidechain_depth_high": {
+            "default": 0.22,
+            "title": "Sidechain Depth High",
+            "type": "number"
+          },
+          "sidechain_depth_sub": {
+            "default": 0.92,
+            "title": "Sidechain Depth Sub",
+            "type": "number"
+          }
+        },
+        "title": "fl_rae_sculpt_human_kick_and_sidechainArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_rae_sculpt_human_kick_and_sidechainOutput",
+        "type": "object"
+      },
+      "summary": "Sintetiza un patrón de Kick con articulación humana (fase bloqueada a 0 rad, barrido exponencial doble,",
+      "transactional": false
+    },
+    "fl_rae_search_lexicon": {
+      "input_schema": {
+        "properties": {
+          "query": {
+            "default": "",
+            "title": "Query",
+            "type": "string"
+          }
+        },
+        "title": "fl_rae_search_lexiconArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_rae_search_lexiconOutput",
+        "type": "object"
+      },
+      "summary": "Busca en el Diccionario Léxico RAE de Ingeniería Acústica (35 términos) y en el catálogo",
+      "transactional": false
+    },
+    "fl_read_daw_state": {
+      "input_schema": {
+        "properties": {},
+        "title": "fl_read_daw_stateArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_read_daw_stateOutput",
+        "type": "object"
+      },
+      "summary": "Reads tempo, transport, project title, changed flag and mixer/channel counts",
+      "transactional": false
+    },
+    "fl_rearrange_slices_generative": {
+      "input_schema": {
+        "properties": {
+          "bars": {
+            "default": 4,
+            "title": "Bars",
+            "type": "integer"
+          },
+          "bpm": {
+            "default": 112.0,
+            "title": "Bpm",
+            "type": "number"
+          },
+          "random_seed": {
+            "default": 42,
+            "title": "Random Seed",
+            "type": "integer"
+          },
+          "style": {
+            "default": "bulerias_cyber_drill",
+            "title": "Style",
+            "type": "string"
+          }
+        },
+        "title": "fl_rearrange_slices_generativeArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_rearrange_slices_generativeOutput",
+        "type": "object"
+      },
+      "summary": "Generates algorithmic breakbeat and compás arrangements triggering transient slices.",
+      "transactional": false
+    },
+    "fl_render_headless_audio_preview": {
+      "input_schema": {
+        "properties": {},
+        "title": "fl_render_headless_audio_previewArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_render_headless_audio_previewOutput",
+        "type": "object"
+      },
+      "summary": "Synthesizes a 16-bar Dark Cyber-Flamenco audio preview (WAV, 44.1kHz, 16-bit Stereo PCM)",
+      "transactional": false
+    },
+    "fl_render_multitrack_stems_pack": {
+      "input_schema": {
+        "properties": {},
+        "title": "fl_render_multitrack_stems_packArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_render_multitrack_stems_packOutput",
+        "type": "object"
+      },
+      "summary": "Synthesizes discrete broadcast WAV stems (Kick, Snare/Clap, Bass, Chords, Master)",
+      "transactional": false
+    },
+    "fl_render_tui_cockpit": {
+      "input_schema": {
+        "properties": {},
+        "title": "fl_render_tui_cockpitArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_render_tui_cockpitOutput",
+        "type": "object"
+      },
+      "summary": "Renders an ASCII ANSI terminal dashboard snapshot displaying live DAW state,",
+      "transactional": false
+    },
+    "fl_run_self_test": {
+      "input_schema": {
+        "properties": {},
+        "title": "fl_run_self_testArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_run_self_testOutput",
+        "type": "object"
+      },
+      "summary": "System self-test with canonical evidence states per subsystem",
+      "transactional": false
+    },
+    "fl_saturate_audio_wdf_analog": {
+      "input_schema": {
+        "properties": {
+          "drive_db": {
+            "default": 6.0,
+            "title": "Drive Db",
+            "type": "number"
+          },
+          "input_wav": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Input Wav"
+          },
+          "mix_wet": {
+            "default": 0.65,
+            "title": "Mix Wet",
+            "type": "number"
+          },
+          "output_wav": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Output Wav"
+          },
+          "tone_bass": {
+            "default": 0.55,
+            "title": "Tone Bass",
+            "type": "number"
+          },
+          "tone_mid": {
+            "default": 0.45,
+            "title": "Tone Mid",
+            "type": "number"
+          },
+          "tone_treble": {
+            "default": 0.6,
+            "title": "Tone Treble",
+            "type": "number"
+          },
+          "tube_bias": {
+            "default": 0.2,
+            "title": "Tube Bias",
+            "type": "number"
+          }
+        },
+        "title": "fl_saturate_audio_wdf_analogArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_saturate_audio_wdf_analogOutput",
+        "type": "object"
+      },
+      "summary": "Applies Alfred Fettweis Wave Digital Filter (WDF) analog tube/diode saturation with 4x anti-aliasing",
+      "transactional": false
+    },
+    "fl_saturate_volterra_kernel_analog": {
+      "input_schema": {
+        "properties": {
+          "drive_db": {
+            "default": 4.5,
+            "title": "Drive Db",
+            "type": "number"
+          },
+          "input_wav": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Input Wav"
+          },
+          "max_duration_sec": {
+            "default": 4.0,
+            "title": "Max Duration Sec",
+            "type": "number"
+          },
+          "mix_wet": {
+            "default": 1.0,
+            "title": "Mix Wet",
+            "type": "number"
+          },
+          "output_wav": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Output Wav"
+          },
+          "tape_saturation": {
+            "default": 0.5,
+            "title": "Tape Saturation",
+            "type": "number"
+          },
+          "transformer_iron": {
+            "default": 0.6,
+            "title": "Transformer Iron",
+            "type": "number"
+          },
+          "triode_warmth": {
+            "default": 0.4,
+            "title": "Triode Warmth",
+            "type": "number"
+          }
+        },
+        "title": "fl_saturate_volterra_kernel_analogArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_saturate_volterra_kernel_analogOutput",
+        "type": "object"
+      },
+      "summary": "Non-linear dynamic Volterra series saturator modeling analog hardware memory:",
+      "transactional": false
+    },
+    "fl_select_mixer_track": {
+      "input_schema": {
+        "properties": {
+          "dry_run": {
+            "default": false,
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "idempotency_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Idempotency Key"
+          },
+          "track_id": {
+            "title": "Track Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "track_id"
+        ],
+        "title": "fl_select_mixer_trackArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_select_mixer_trackOutput",
+        "type": "object"
+      },
+      "summary": "Selects/focuses a mixer track and verifies with mixer.trackNumber().",
+      "transactional": true
+    },
+    "fl_send_raw_midi": {
+      "input_schema": {
+        "properties": {
+          "channel": {
+            "title": "Channel",
+            "type": "integer"
+          },
+          "data1": {
+            "title": "Data1",
+            "type": "integer"
+          },
+          "data2": {
+            "default": 0,
+            "title": "Data2",
+            "type": "integer"
+          },
+          "dry_run": {
+            "default": false,
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "idempotency_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Idempotency Key"
+          },
+          "message_type": {
+            "title": "Message Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "channel",
+          "message_type",
+          "data1"
+        ],
+        "title": "fl_send_raw_midiArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_send_raw_midiOutput",
+        "type": "object"
+      },
+      "summary": "Sends one raw MIDI event to 'Antigravity MCP Out' (fire-and-forget: there is",
+      "transactional": true
+    },
+    "fl_separate_harmonic_percussive": {
+      "input_schema": {
+        "properties": {
+          "freq_kernel_bins": {
+            "default": 17,
+            "title": "Freq Kernel Bins",
+            "type": "integer"
+          },
+          "input_wav": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Input Wav"
+          },
+          "mask_power": {
+            "default": 2.0,
+            "title": "Mask Power",
+            "type": "number"
+          },
+          "output_dir": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Output Dir"
+          },
+          "time_kernel_frames": {
+            "default": 31,
+            "title": "Time Kernel Frames",
+            "type": "integer"
+          }
+        },
+        "title": "fl_separate_harmonic_percussiveArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_separate_harmonic_percussiveOutput",
+        "type": "object"
+      },
+      "summary": "Dissects composite audio stems into pure continuous Harmonic tones and transient Percussive bursts",
+      "transactional": false
+    },
+    "fl_set_mixer_pan": {
+      "input_schema": {
+        "properties": {
+          "dry_run": {
+            "default": false,
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "idempotency_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Idempotency Key"
+          },
+          "pan": {
+            "title": "Pan",
+            "type": "number"
+          },
+          "track_id": {
+            "title": "Track Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "track_id",
+          "pan"
+        ],
+        "title": "fl_set_mixer_panArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_set_mixer_panOutput",
+        "type": "object"
+      },
+      "summary": "Sets stereo pan for a mixer track (0 = Master): -1.0 left, 0.0 centre, +1.0 right.",
+      "transactional": true
+    },
+    "fl_set_mixer_stereo_separation": {
+      "input_schema": {
+        "properties": {
+          "dry_run": {
+            "default": false,
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "idempotency_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Idempotency Key"
+          },
+          "separation": {
+            "title": "Separation",
+            "type": "number"
+          },
+          "track_id": {
+            "title": "Track Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "track_id",
+          "separation"
+        ],
+        "title": "fl_set_mixer_stereo_separationArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_set_mixer_stereo_separationOutput",
+        "type": "object"
+      },
+      "summary": "Sets stereo separation (-1.0 = 100% centred/mono, 0.0 = normal, +1.0 = 100% separated)",
+      "transactional": true
+    },
+    "fl_set_mixer_volume": {
+      "input_schema": {
+        "properties": {
+          "dry_run": {
+            "default": false,
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "idempotency_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Idempotency Key"
+          },
+          "track_id": {
+            "title": "Track Id",
+            "type": "integer"
+          },
+          "volume": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Volume"
+          },
+          "volume_db": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Volume Db"
+          }
+        },
+        "required": [
+          "track_id"
+        ],
+        "title": "fl_set_mixer_volumeArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_set_mixer_volumeOutput",
+        "type": "object"
+      },
+      "summary": "Sets a mixer track volume (0 = Master) and reads it back.",
+      "transactional": true
+    },
+    "fl_set_tempo": {
+      "input_schema": {
+        "properties": {
+          "bpm": {
+            "title": "Bpm",
+            "type": "number"
+          },
+          "dry_run": {
+            "default": false,
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "idempotency_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Idempotency Key"
+          }
+        },
+        "required": [
+          "bpm"
+        ],
+        "title": "fl_set_tempoArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_set_tempoOutput",
+        "type": "object"
+      },
+      "summary": "Sets the project tempo (10.0 - 522.0 BPM, 0.001 resolution) and reads it back.",
+      "transactional": true
+    },
+    "fl_setup_sidechain": {
+      "input_schema": {
+        "properties": {
+          "dry_run": {
+            "default": false,
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "idempotency_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Idempotency Key"
+          },
+          "source_track": {
+            "title": "Source Track",
+            "type": "integer"
+          },
+          "target_track": {
+            "title": "Target Track",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "source_track",
+          "target_track"
+        ],
+        "title": "fl_setup_sidechainArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_setup_sidechainOutput",
+        "type": "object"
+      },
+      "summary": "Creates a mixer route source_track -> target_track (mixer.setRouteTo) and",
+      "transactional": true
+    },
+    "fl_shape_multiband_transients": {
+      "input_schema": {
+        "properties": {
+          "high_sustain_db": {
+            "default": -1.0,
+            "title": "High Sustain Db",
+            "type": "number"
+          },
+          "high_transient_db": {
+            "default": 3.0,
+            "title": "High Transient Db",
+            "type": "number"
+          },
+          "input_wav": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Input Wav"
+          },
+          "low_sustain_db": {
+            "default": 2.0,
+            "title": "Low Sustain Db",
+            "type": "number"
+          },
+          "low_transient_db": {
+            "default": 0.0,
+            "title": "Low Transient Db",
+            "type": "number"
+          },
+          "mid_sustain_db": {
+            "default": 0.0,
+            "title": "Mid Sustain Db",
+            "type": "number"
+          },
+          "mid_transient_db": {
+            "default": 1.5,
+            "title": "Mid Transient Db",
+            "type": "number"
+          },
+          "output_wav": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Output Wav"
+          }
+        },
+        "title": "fl_shape_multiband_transientsArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_shape_multiband_transientsOutput",
+        "type": "object"
+      },
+      "summary": "Applies surgical 3-band Linkwitz-Riley (LR4) transient vs. sustain envelope shaping",
+      "transactional": false
+    },
+    "fl_simulate_binaural_room_acoustics": {
+      "input_schema": {
+        "properties": {
+          "input_wav": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Input Wav"
+          },
+          "listener_pos": {
+            "default": [
+              4.5,
+              3.5,
+              1.7
+            ],
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Listener Pos",
+            "type": "array"
+          },
+          "output_wav": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Output Wav"
+          },
+          "reflection_order": {
+            "default": 3,
+            "title": "Reflection Order",
+            "type": "integer"
+          },
+          "room_dims": {
+            "default": [
+              8.0,
+              6.0,
+              3.5
+            ],
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Room Dims",
+            "type": "array"
+          },
+          "source_pos": {
+            "default": [
+              2.0,
+              2.5,
+              1.5
+            ],
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Source Pos",
+            "type": "array"
+          },
+          "wall_reflectivity": {
+            "default": 0.82,
+            "title": "Wall Reflectivity",
+            "type": "number"
+          },
+          "wet_mix": {
+            "default": 0.35,
+            "title": "Wet Mix",
+            "type": "number"
+          }
+        },
+        "title": "fl_simulate_binaural_room_acousticsArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_simulate_binaural_room_acousticsOutput",
+        "type": "object"
+      },
+      "summary": "Simulates physical 3D binaural room acoustics via Allen & Berkley Image-Source Method (ISM)",
+      "transactional": false
+    },
+    "fl_slice_audio_transients": {
+      "input_schema": {
+        "properties": {
+          "bpm": {
+            "default": 112.0,
+            "title": "Bpm",
+            "type": "number"
+          },
+          "input_wav": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Input Wav"
+          },
+          "min_slice_ms": {
+            "default": 80.0,
+            "title": "Min Slice Ms",
+            "type": "number"
+          },
+          "output_dir": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Output Dir"
+          },
+          "sensitivity": {
+            "default": 1.6,
+            "title": "Sensitivity",
+            "type": "number"
+          }
+        },
+        "title": "fl_slice_audio_transientsArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_slice_audio_transientsOutput",
+        "type": "object"
+      },
+      "summary": "Slices an audio WAV file into sample-accurate zero-crossing chops,",
+      "transactional": false
+    },
+    "fl_solo_track": {
+      "input_schema": {
+        "properties": {
+          "dry_run": {
+            "default": false,
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "idempotency_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Idempotency Key"
+          },
+          "solo": {
+            "title": "Solo",
+            "type": "boolean"
+          },
+          "track_id": {
+            "title": "Track Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "track_id",
+          "solo"
+        ],
+        "title": "fl_solo_trackArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_solo_trackOutput",
+        "type": "object"
+      },
+      "summary": "Solos or unsolos a mixer track and verifies with mixer.isTrackSolo.",
+      "transactional": true
+    },
+    "fl_spatialize_binaural_3d": {
+      "input_schema": {
+        "properties": {
+          "azimuth_deg": {
+            "default": 30.0,
+            "title": "Azimuth Deg",
+            "type": "number"
+          },
+          "distance_m": {
+            "default": 1.8,
+            "title": "Distance M",
+            "type": "number"
+          },
+          "elevation_deg": {
+            "default": 10.0,
+            "title": "Elevation Deg",
+            "type": "number"
+          },
+          "input_wav": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Input Wav"
+          },
+          "output_wav": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Output Wav"
+          }
+        },
+        "title": "fl_spatialize_binaural_3dArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_spatialize_binaural_3dOutput",
+        "type": "object"
+      },
+      "summary": "Spatializes audio stems into fully exteriorized 3D Binaural sound via Woodworth spherical head model",
+      "transactional": false
+    },
+    "fl_start_cockpit_server": {
+      "input_schema": {
+        "properties": {
+          "port": {
+            "default": 8844,
+            "title": "Port",
+            "type": "integer"
+          }
+        },
+        "title": "fl_start_cockpit_serverArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_start_cockpit_serverOutput",
+        "type": "object"
+      },
+      "summary": "Starts the live bidirectional HTTP/SSE Web Cockpit server on port 8844.",
+      "transactional": false
+    },
+    "fl_stop_cockpit_server": {
+      "input_schema": {
+        "properties": {},
+        "title": "fl_stop_cockpit_serverArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_stop_cockpit_serverOutput",
+        "type": "object"
+      },
+      "summary": "Stops the running live bidirectional HTTP/SSE Web Cockpit server.",
+      "transactional": false
+    },
+    "fl_swarm1000_automix_plan": {
+      "input_schema": {
+        "properties": {
+          "tracks_dir": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Tracks Dir"
+          }
+        },
+        "title": "fl_swarm1000_automix_planArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_swarm1000_automix_planOutput",
+        "type": "object"
+      },
+      "summary": "Analyses the audio files in tracks_dir (must be inside an allowed read root;",
+      "transactional": false
+    },
+    "fl_swarm1000_dispatch_midi_state": {
+      "input_schema": {
+        "properties": {
+          "bass_split": {
+            "default": 0.5,
+            "title": "Bass Split",
+            "type": "number"
+          },
+          "crossfader": {
+            "default": 0.5,
+            "title": "Crossfader",
+            "type": "number"
+          },
+          "deck_a_filter": {
+            "default": 1.0,
+            "title": "Deck A Filter",
+            "type": "number"
+          },
+          "deck_b_filter": {
+            "default": 0.0,
+            "title": "Deck B Filter",
+            "type": "number"
+          },
+          "ms_evaporation": {
+            "default": 0.25,
+            "title": "Ms Evaporation",
+            "type": "number"
+          },
+          "satori_reverb": {
+            "default": 0.0,
+            "title": "Satori Reverb",
+            "type": "number"
+          }
+        },
+        "title": "fl_swarm1000_dispatch_midi_stateArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_swarm1000_dispatch_midi_stateOutput",
+        "type": "object"
+      },
+      "summary": "Sends six [0.0-1.0] parameters as CCs on the 'SWARM-1000 Sovereign DJ'",
+      "transactional": false
+    },
+    "fl_swarm1000_launch_cockpit": {
+      "input_schema": {
+        "properties": {
+          "snapshot_only": {
+            "default": true,
+            "title": "Snapshot Only",
+            "type": "boolean"
+          }
+        },
+        "title": "fl_swarm1000_launch_cockpitArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_swarm1000_launch_cockpitOutput",
+        "type": "object"
+      },
+      "summary": "Renders the SWARM-1000 TUI cockpit (snapshot) or runs its 2 s simulation.",
+      "transactional": false
+    },
+    "fl_synthesize_chaotic_attractor_oscillator": {
+      "input_schema": {
+        "properties": {
+          "attractor_type": {
+            "default": "duffing",
+            "title": "Attractor Type",
+            "type": "string"
+          },
+          "base_frequency_hz": {
+            "default": 110.0,
+            "title": "Base Frequency Hz",
+            "type": "number"
+          },
+          "chaos_parameter": {
+            "default": 0.4,
+            "title": "Chaos Parameter",
+            "type": "number"
+          },
+          "duration_sec": {
+            "default": 3.5,
+            "title": "Duration Sec",
+            "type": "number"
+          },
+          "output_wav": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Output Wav"
+          },
+          "stereo_spread": {
+            "default": 0.5,
+            "title": "Stereo Spread",
+            "type": "number"
+          }
+        },
+        "title": "fl_synthesize_chaotic_attractor_oscillatorArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_synthesize_chaotic_attractor_oscillatorOutput",
+        "type": "object"
+      },
+      "summary": "Synthesizes non-linear deterministic chaos via Runge-Kutta 4th-order (RK4) numerical integration:",
+      "transactional": false
+    },
+    "fl_synthesize_formant_vocal_tract": {
+      "input_schema": {
+        "properties": {
+          "aspiration_noise_ratio": {
+            "default": 0.04,
+            "title": "Aspiration Noise Ratio",
+            "type": "number"
+          },
+          "duration_sec": {
+            "default": 3.0,
+            "title": "Duration Sec",
+            "type": "number"
+          },
+          "output_wav": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Output Wav"
+          },
+          "pitch_midi": {
+            "default": 57.0,
+            "title": "Pitch Midi",
+            "type": "number"
+          },
+          "vibrato_depth_semitones": {
+            "default": 0.5,
+            "title": "Vibrato Depth Semitones",
+            "type": "number"
+          },
+          "vibrato_rate_hz": {
+            "default": 5.5,
+            "title": "Vibrato Rate Hz",
+            "type": "number"
+          },
+          "vowel": {
+            "default": "A",
+            "title": "Vowel",
+            "type": "string"
+          }
+        },
+        "title": "fl_synthesize_formant_vocal_tractArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_synthesize_formant_vocal_tractOutput",
+        "type": "object"
+      },
+      "summary": "Acoustic vocal tract physical modeler based on Chiba-Kajiyama acoustic measurements:",
+      "transactional": false
+    },
+    "fl_synthesize_granular_cloud": {
+      "input_schema": {
+        "properties": {
+          "density_grains_per_sec": {
+            "default": 40.0,
+            "title": "Density Grains Per Sec",
+            "type": "number"
+          },
+          "grain_duration_ms": {
+            "default": 45.0,
+            "title": "Grain Duration Ms",
+            "type": "number"
+          },
+          "input_wav": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Input Wav"
+          },
+          "output_duration_sec": {
+            "default": 12.0,
+            "title": "Output Duration Sec",
+            "type": "number"
+          },
+          "output_wav": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Output Wav"
+          },
+          "pitch_scatter_cents": {
+            "default": 35.0,
+            "title": "Pitch Scatter Cents",
+            "type": "number"
+          },
+          "time_stretch_ratio": {
+            "default": 0.5,
+            "title": "Time Stretch Ratio",
+            "type": "number"
+          }
+        },
+        "title": "fl_synthesize_granular_cloudArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_synthesize_granular_cloudOutput",
+        "type": "object"
+      },
+      "summary": "Synthesizes a dense stochastic Curtis Roads granular cloud texture from an audio stem,",
+      "transactional": false
+    },
+    "fl_synthesize_modal_plate_resonator": {
+      "input_schema": {
+        "properties": {
+          "duration_sec": {
+            "default": 3.5,
+            "title": "Duration Sec",
+            "type": "number"
+          },
+          "length_m": {
+            "default": 0.75,
+            "title": "Length M",
+            "type": "number"
+          },
+          "material": {
+            "default": "bronze",
+            "title": "Material",
+            "type": "string"
+          },
+          "max_modes": {
+            "default": 48,
+            "title": "Max Modes",
+            "type": "integer"
+          },
+          "output_wav": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Output Wav"
+          },
+          "strike_force": {
+            "default": 0.85,
+            "title": "Strike Force",
+            "type": "number"
+          },
+          "strike_pos": {
+            "default": [
+              0.42,
+              0.38
+            ],
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Strike Pos",
+            "type": "array"
+          },
+          "thickness_mm": {
+            "default": 1.8,
+            "title": "Thickness Mm",
+            "type": "number"
+          },
+          "width_m": {
+            "default": 0.55,
+            "title": "Width M",
+            "type": "number"
+          }
+        },
+        "title": "fl_synthesize_modal_plate_resonatorArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_synthesize_modal_plate_resonatorOutput",
+        "type": "object"
+      },
+      "summary": "Physical modeler of 2D Kirchhoff-Love vibrating plates, gongs, and cajón soundboards:",
+      "transactional": false
+    },
+    "fl_synthesize_neuroacoustic_entrainment": {
+      "input_schema": {
+        "properties": {
+          "carrier_freq_hz": {
+            "default": 146.83,
+            "title": "Carrier Freq Hz",
+            "type": "number"
+          },
+          "duration_sec": {
+            "default": 34.29,
+            "title": "Duration Sec",
+            "type": "number"
+          },
+          "wave_type": {
+            "default": "gamma_40hz",
+            "title": "Wave Type",
+            "type": "string"
+          }
+        },
+        "title": "fl_synthesize_neuroacoustic_entrainmentArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_synthesize_neuroacoustic_entrainmentOutput",
+        "type": "object"
+      },
+      "summary": "Synthesizes phase-coherent neuroacoustic brainwave entrainment stems:",
+      "transactional": false
+    },
+    "fl_synthesize_shepard_risset_glissando": {
+      "input_schema": {
+        "properties": {
+          "barberpole_spin_hz": {
+            "default": 0.35,
+            "title": "Barberpole Spin Hz",
+            "type": "number"
+          },
+          "direction": {
+            "default": "ascending",
+            "title": "Direction",
+            "type": "string"
+          },
+          "duration_sec": {
+            "default": 8.0,
+            "title": "Duration Sec",
+            "type": "number"
+          },
+          "glissando_rate_oct_per_sec": {
+            "default": 0.25,
+            "title": "Glissando Rate Oct Per Sec",
+            "type": "number"
+          },
+          "output_wav": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Output Wav"
+          }
+        },
+        "title": "fl_synthesize_shepard_risset_glissandoArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_synthesize_shepard_risset_glissandoOutput",
+        "type": "object"
+      },
+      "summary": "Synthesizes the continuous psychoacoustic auditory illusion of infinite ascending or descending pitch",
+      "transactional": false
+    },
+    "fl_synthesize_spectral_freeze_drone": {
+      "input_schema": {
+        "properties": {
+          "freeze_time_sec": {
+            "default": 2.5,
+            "title": "Freeze Time Sec",
+            "type": "number"
+          },
+          "input_wav": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Input Wav"
+          },
+          "output_duration_sec": {
+            "default": 6.0,
+            "title": "Output Duration Sec",
+            "type": "number"
+          },
+          "output_wav": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Output Wav"
+          },
+          "phase_diffusion": {
+            "default": 0.2,
+            "title": "Phase Diffusion",
+            "type": "number"
+          },
+          "shimmer_depth": {
+            "default": 0.35,
+            "title": "Shimmer Depth",
+            "type": "number"
+          }
+        },
+        "title": "fl_synthesize_spectral_freeze_droneArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_synthesize_spectral_freeze_droneOutput",
+        "type": "object"
+      },
+      "summary": "Captures an instantaneous spectral frame from an audio mix and re-synthesizes an evolving,",
+      "transactional": false
+    },
+    "fl_synthesize_waveguide_flute": {
+      "input_schema": {
+        "properties": {
+          "breath_pressure": {
+            "default": 0.85,
+            "title": "Breath Pressure",
+            "type": "number"
+          },
+          "duration_sec": {
+            "default": 2.5,
+            "title": "Duration Sec",
+            "type": "number"
+          },
+          "output_wav": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Output Wav"
+          },
+          "pitch_midi": {
+            "default": 62,
+            "title": "Pitch Midi",
+            "type": "integer"
+          },
+          "vibrato_depth_cents": {
+            "default": 25.0,
+            "title": "Vibrato Depth Cents",
+            "type": "number"
+          },
+          "vibrato_rate_hz": {
+            "default": 5.2,
+            "title": "Vibrato Rate Hz",
+            "type": "number"
+          }
+        },
+        "title": "fl_synthesize_waveguide_fluteArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_synthesize_waveguide_fluteOutput",
+        "type": "object"
+      },
+      "summary": "Synthesizes an acoustic instrument stem using Julius O. Smith digital waveguide physical modeling",
+      "transactional": false
+    },
+    "fl_toggle_window": {
+      "input_schema": {
+        "properties": {
+          "dry_run": {
+            "default": false,
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "idempotency_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Idempotency Key"
+          },
+          "window_name": {
+            "title": "Window Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "window_name"
+        ],
+        "title": "fl_toggle_windowArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_toggle_windowOutput",
+        "type": "object"
+      },
+      "summary": "Shows and focuses an FL Studio window via ui.showWindow/ui.setFocused and",
+      "transactional": true
+    },
+    "fl_transcribe_audio_to_score": {
+      "input_schema": {
+        "properties": {
+          "bpm": {
+            "default": 112.0,
+            "title": "Bpm",
+            "type": "number"
+          },
+          "hop_ms": {
+            "default": 30.0,
+            "title": "Hop Ms",
+            "type": "number"
+          },
+          "wav_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Wav Path"
+          }
+        },
+        "title": "fl_transcribe_audio_to_scoreArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_transcribe_audio_to_scoreOutput",
+        "type": "object"
+      },
+      "summary": "Transcribes monophonic/polyphonic audio stems to native FL Studio Piano Roll Score (.fsc)",
+      "transactional": false
+    },
+    "fl_transport_control": {
+      "input_schema": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "dry_run": {
+            "default": false,
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "idempotency_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Idempotency Key"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "title": "fl_transport_controlArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_transport_controlOutput",
+        "type": "object"
+      },
+      "summary": "Executes transport actions in FL Studio and verifies them by read-back:",
+      "transactional": true
+    },
+    "fl_trigger_export_shortcut": {
+      "input_schema": {
+        "properties": {
+          "format": {
+            "default": "wav",
+            "title": "Format",
+            "type": "string"
+          }
+        },
+        "title": "fl_trigger_export_shortcutArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_trigger_export_shortcutOutput",
+        "type": "object"
+      },
+      "summary": "Sends export keyboard shortcut to FL Studio 2025 via macOS System Events:",
+      "transactional": false
+    },
+    "fl_verify_installed_io": {
+      "input_schema": {
+        "properties": {
+          "evidence_dir": {
+            "title": "Evidence Dir",
+            "type": "string"
+          },
+          "include_applications": {
+            "default": true,
+            "title": "Include Applications",
+            "type": "boolean"
+          },
+          "include_plugins": {
+            "default": true,
+            "title": "Include Plugins",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "evidence_dir"
+        ],
+        "title": "fl_verify_installed_ioArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_verify_installed_ioOutput",
+        "type": "object"
+      },
+      "summary": "Run original installed AU plugins and local Grok --version in network-denied processes.",
+      "transactional": false
+    },
+    "fl_verify_mixer_gain_staging": {
+      "input_schema": {
+        "properties": {
+          "faders": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Faders"
+          },
+          "sends": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Sends"
+          },
+          "target_headroom_db": {
+            "default": 1.0,
+            "title": "Target Headroom Db",
+            "type": "number"
+          }
+        },
+        "title": "fl_verify_mixer_gain_stagingArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "fl_verify_mixer_gain_stagingOutput",
+        "type": "object"
+      },
+      "summary": "Formally verifies mixer DAG gain-staging, transfer gains, and master bus accumulation",
+      "transactional": false
+    }
+  },
+  "version": "22.0-REALITY-HARDENED"
+}

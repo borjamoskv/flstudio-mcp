@@ -175,6 +175,7 @@ def _exec(op, p):
     if op == OP_MIXER_VOLUME:
         t, mode, v = _u(p, 0, 2), p[2], _u(p, 3, 3)
         _check_track(t)
+        before = mixer.getTrackVolume(t)
         if mode == 0:
             target = v / float(SCALE)
             mixer.setTrackVolume(t, target)
@@ -196,37 +197,41 @@ def _exec(op, p):
             mixer.setTrackVolume(t, hi)
             rb = mixer.getTrackVolume(t)
             ok = abs(mixer.getTrackVolume(t, 1) - target_db) < 0.05
-        return ok, {"track": t, "fader": rb, "db": mixer.getTrackVolume(t, 1)}, None if ok else "read-back mismatch"
+        return ok, {"track": t, "fader": rb, "db": mixer.getTrackVolume(t, 1), "before": before}, None if ok else "read-back mismatch"
 
     if op == OP_MIXER_PAN:
         t, target = _u(p, 0, 2), _u(p, 2, 3) / float(SCALE) - 1.0
         _check_track(t)
+        before = mixer.getTrackPan(t)
         mixer.setTrackPan(t, target)
         rb = mixer.getTrackPan(t)
         ok = abs(rb - target) < 0.002
-        return ok, {"track": t, "pan": rb}, None if ok else "read-back mismatch"
+        return ok, {"track": t, "pan": rb, "before": before}, None if ok else "read-back mismatch"
 
     if op == OP_MIXER_STEREO_SEP:
         t, target = _u(p, 0, 2), _u(p, 2, 3) / float(SCALE) - 1.0
         _check_track(t)
+        before = mixer.getTrackStereoSep(t)
         mixer.setTrackStereoSep(t, target)
         rb = mixer.getTrackStereoSep(t)
         ok = abs(rb - target) < 0.002
-        return ok, {"track": t, "stereo_sep": rb}, None if ok else "read-back mismatch"
+        return ok, {"track": t, "stereo_sep": rb, "before": before}, None if ok else "read-back mismatch"
 
     if op == OP_MIXER_MUTE:
         t, on = _u(p, 0, 2), bool(p[2])
         _check_track(t)
+        before = bool(mixer.isTrackMuted(t))
         mixer.muteTrack(t, 1 if on else 0)
         rb = bool(mixer.isTrackMuted(t))
-        return rb == on, {"track": t, "muted": rb}, None if rb == on else "read-back mismatch"
+        return rb == on, {"track": t, "muted": rb, "before": before}, None if rb == on else "read-back mismatch"
 
     if op == OP_MIXER_SOLO:
         t, on = _u(p, 0, 2), bool(p[2])
         _check_track(t)
+        before = bool(mixer.isTrackSolo(t))
         mixer.soloTrack(t, 1 if on else 0)
         rb = bool(mixer.isTrackSolo(t))
-        return rb == on, {"track": t, "solo": rb}, None if rb == on else "read-back mismatch"
+        return rb == on, {"track": t, "solo": rb, "before": before}, None if rb == on else "read-back mismatch"
 
     if op == OP_MIXER_ROUTE:
         src, dst, on = _u(p, 0, 2), _u(p, 2, 2), bool(p[4])
@@ -240,10 +245,12 @@ def _exec(op, p):
         after = _route_matrix()
         added, removed = sorted(after - before), sorted(before - after)
         active = bool(mixer.getRouteSendActive(src, dst))
+        was_active = (src, dst) in before
         expected_change = {(src, dst)}
         spurious = [r for r in added + removed if r not in expected_change]
         ok = active == on and not spurious
-        rb = {"src": src, "dst": dst, "active": active, "added": added, "removed": removed, "spurious": spurious}
+        rb = {"src": src, "dst": dst, "active": active, "added": added, "removed": removed, "spurious": spurious,
+              "before": was_active}
         return ok, rb, None if ok else ("spurious routes changed" if spurious else "read-back mismatch")
 
     if op == OP_MIXER_SELECT:
@@ -255,10 +262,11 @@ def _exec(op, p):
 
     if op == OP_TEMPO:
         target = _u(p, 0, 3) / 1000.0
+        before, _ = _tempo()
         general.processRECEvent(midi.REC_Tempo, int(round(target * 1000)), midi.REC_Control | midi.REC_UpdateControl)
         bpm, raw = _tempo()
         ok = abs(bpm - target) < 0.01
-        return ok, {"bpm": bpm, "tempo_raw": raw}, None if ok else "read-back mismatch"
+        return ok, {"bpm": bpm, "tempo_raw": raw, "before": before}, None if ok else "read-back mismatch"
 
     if op == OP_TRANSPORT:
         a = p[0]
