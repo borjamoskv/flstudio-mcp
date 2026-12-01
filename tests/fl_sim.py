@@ -50,6 +50,7 @@ class FLState:
         self.selected_chan = 0
         self.focused_window = None
         self.fault_extra_route = None  # inject: (s, d) added on next setRouteTo
+        self.safe_to_edit = True        # inject False: general.safeToEdit() refuses edits
         self.calls: list[tuple] = []
 
 
@@ -112,6 +113,7 @@ def _make_modules(st: FLState) -> dict[str, types.ModuleType]:
     general.undoUp = rec("general.undoUp")(lambda: setattr(st, "undo_pos", st.undo_pos - 1))
     general.undoDown = rec("general.undoDown")(lambda: setattr(st, "undo_pos", st.undo_pos + 1))
     general.getChangedFlag = lambda: st.changed
+    general.safeToEdit = lambda: st.safe_to_edit
 
     transport = m["transport"]
     transport.isPlaying = lambda: st.playing

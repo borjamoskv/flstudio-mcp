@@ -242,3 +242,12 @@ def test_legacy_cc_path_uses_real_api_names(sim_fl):
     ev = Ev(0xB0, 127, 100)                       # out-of-range track (trackCount=127) ignored
     sim.script.OnMidiMsg(ev)
     assert not ev.handled
+
+
+def test_not_safe_to_edit_blocks_mutations_but_not_reads(sim_fl):
+    sim, _, _ = sim_fl
+    sim.state.safe_to_edit = False
+    res = mcp_server.fl_set_tempo(122)
+    assert res.startswith("[BLOCKED]") and "safeToEdit" in res
+    assert sim.state.tempo == 140.0  # nothing was executed
+    assert mcp_server.fl_read_daw_state()["status"] == "SIMULATED"

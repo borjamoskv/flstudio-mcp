@@ -350,7 +350,16 @@ def _exec(op, p):
     return False, {}, "unknown op 0x%02x" % op
 
 
-def _ack(session, request, op, ok, readback, error):
+READ_ONLY_OPS = (OP_HELLO, OP_READ_STATE)
+
+
+def _safe_to_edit():
+    # general.safeToEdit exists since API 29; older builds have no such gate.
+    fn = getattr(general, "safeToEdit", None)
+    return True if fn is None else bool(fn())
+
+
+def _ack(session, request, op, ok, readback, error, blocked=False):
     base = _runtime_dir()
     if base is None:
         return
@@ -359,7 +368,7 @@ def _ack(session, request, op, ok, readback, error):
         if not os.path.isdir(acks):
             os.makedirs(acks, 0o700)
         data = {"session": session, "request": request, "op": op, "ok": bool(ok),
-                "readback": readback, "error": error, "timestamp": time.time(),
+                "readback": readback, "error": error, "blocked": bool(blocked), "timestamp": time.time(),
                 "simulated": _simulated()}
         _write_private_json(os.path.join(acks, "%07x-%06x.json" % (session, request)), data)
     except Exception as e:
@@ -380,11 +389,15 @@ def OnSysEx(event):
         return
     op, session, request, payload = data[4], _u(data, 5, 4), _u(data, 9, 3), data[12:]
     _session = session
-    try:
-        ok, readback, error = _exec(op, payload)
-    except Exception as e:  # report, never crash FL
-        ok, readback, error = False, {}, "%s: %s" % (type(e).__name__, e)
-    _ack(session, request, op, ok, readback, error)
+    blocked = False
+    if op not in READ_ONLY_OPS and not _safe_to_edit():
+        ok, readback, error, blocked = False, {}, "FL Studio is not safe to edit right now (general.safeToEdit() is False)", True
+    else:
+        try:
+            ok, readback, error = _exec(op, payload)
+        except Exception as e:  # report, never crash FL
+            ok, readback, error = False, {}, "%s: %s" % (type(e).__name__, e)
+    _ack(session, request, op, ok, readback, error, blocked)
     UpdateTelemetry(force=True)
 
 

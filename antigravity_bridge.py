@@ -152,7 +152,8 @@ class FLBridge:
                 "(is the Antigravity controller script enabled in MIDI Settings?)",
             )
         if not ack.get("ok"):
-            return CommandResult(Status.FAIL, req, f"FL reported failure: {ack.get('error')}", ack)
+            st = Status.BLOCKED if ack.get("blocked") else Status.FAIL
+            return CommandResult(st, req, f"FL reported {'block' if ack.get('blocked') else 'failure'}: {ack.get('error')}", ack)
         status = Status.SIMULATED if ack.get("simulated") else Status.PASS_VERIFIED
         return CommandResult(status, req, "verified by FL read-back", ack)
 
