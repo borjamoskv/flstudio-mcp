@@ -117,6 +117,8 @@ PATH_PARAMS: Dict[str, Tuple[str, Tuple[str, ...]]] = {
     "resonance_source_wav": ("read_file", AUDIO_IN),
     "secondary_wav": ("read_file", AUDIO_IN),
     "input_fsc": ("read_file", (".fsc",)),
+    "source_audio": ("read_file", AUDIO_IN + (".mp3",)),  # Demucs input (fl_remix_mira_ninita_deep_house)
+    "vocal_stem": ("read_file", AUDIO_IN),
     "stems_dir": ("read_dir", ()),
     "tracks_dir": ("read_dir", ()),
     "plugins_root": ("read_dir", ()),
@@ -133,7 +135,8 @@ PATH_PARAMS: Dict[str, Tuple[str, Tuple[str, ...]]] = {
 _PATHLIKE_HINTS = ("path", "_dir", "_wav", "_fsc", "_json", "_midi", "_flp", "_root", "file")
 _NOT_PATHS = {"room_profile", "window_name", "track_name", "script_name", "plugin_name", "follow_symlinks",
               "execute_midi", "send_live_midi", "compile_midi", "compile_flp", "pitch_midi",
-              "write_artifacts", "root_pitch", "key_root_hz"}
+              "write_artifacts", "root_pitch", "key_root_hz",
+              "profile_name"}  # mastering-profile key (dict lookup), not a path
 
 
 def _guard_arguments(fn_name: str, bound: inspect.BoundArguments) -> List[Path]:
@@ -1794,6 +1797,50 @@ def fl_master_audio_ebu_r128(
         logger.error(f"Failed to master audio: {e}")
         return {"status": "ERROR", "error": str(e)}
 
+
+@mcp.tool()
+def fl_master_audio_club_c5(
+    input_wav: Optional[str] = None,
+    output_wav: Optional[str] = None,
+    profile_name: str = "club_c5",
+    target_lufs: Optional[float] = None,
+    target_true_peak_dbtp: Optional[float] = None,
+    bit_depth: int = 24,
+) -> Dict[str, Any]:
+    """
+    Applies the C5-REAL 5-stage Reverse-Engineered FL Studio Mastering chain:
+    - True-bypass DC removal + zero-phase Linkwitz-Riley LR4 (<120 Hz) mono-maker
+    - Program-dependent VCA glue compression
+    - Bilinear BS.1770-4 gated integrated loudness & LRA
+    - 4x oversampled lookahead True-Peak brickwall limiter + high-pass TPDF dither
+    - Rubin acoustic audit (Crest >= 8.5 dB, LPC <120 Hz >= 0.95, SFM < 0.15).
+    """
+    try:
+        from scripts.mastering_reverse_engine_fl import master_audio_reverse_engineered
+
+        in_file = input_wav or str(MUSIC_BOUNCES_DIR / "Dark_Cyber_Flamenco_Audio_Preview_16Bars.wav")
+        res = master_audio_reverse_engineered(
+            input_wav=in_file,
+            output_wav=output_wav,
+            profile_name=profile_name,
+            custom_target_lufs=target_lufs,
+            custom_target_dbtp=target_true_peak_dbtp,
+            bit_depth=bit_depth,
+        )
+        logger.info(
+            "Club C5 Master (%s: %s -> %s LUFS, %s dBTP) -> %s",
+            profile_name,
+            res.get("lufs_before"),
+            res.get("lufs_after"),
+            res.get("true_peak_dbtp_after"),
+            res.get("output_file"),
+        )
+        return res
+    except Exception as e:
+        logger.error(f"Failed to run Club C5 mastering: {e}")
+        return {"status": "ERROR", "error": str(e)}
+
+
 @mcp.tool()
 def fl_morph_spectral_cross_synthesis(
     carrier_wav: Optional[str] = None,
@@ -2874,9 +2921,9 @@ def fl_balag_omega_produce(
     4. Masteriza a 48 kHz / 24-bit y ejecuta el Gate Acústico Rubin Fail-Closed (WCF, SFM, LPC).
     """
     try:
-        balag_dir = Path("/Users/borjafernandezangulo/10_PROJECTS/BALAG-60")
+        balag_dir = Path.home() / "10_PROJECTS/BALAG-60"
         if not balag_dir.exists():
-            balag_dir = Path("/Users/borjafernandezangulo/10_PROJECTS/99_ARCHIVO_INERTE/BALAG-60")
+            balag_dir = Path.home() / "10_PROJECTS/99_ARCHIVO_INERTE/BALAG-60"
         if balag_dir.exists() and str(balag_dir) not in sys.path:
             sys.path.insert(0, str(balag_dir))
         from c5_music_schema import TrackSpec
@@ -3105,6 +3152,145 @@ def fl_rae_produce_andras_lindstrom_balearic_opener(
         bpm=bpm,
         key_root_hz=key_root_hz,
     )
+
+
+def _deploy_gate(requested: bool) -> Tuple[bool, Optional[str]]:
+    """Writing into FL Studio's user folder is a privileged deploy (opt-in only)."""
+    if requested and not deploy_enabled():
+        return False, "FL asset deploy skipped: set ANTIGRAVITY_ALLOW_SCRIPT_DEPLOY=1 to enable it."
+    return requested, None
+
+
+@mcp.tool()
+def fl_generate_structured_arrangement(
+    template_name: str = "satin_maceo_air_hybrid_64",
+    output_midi: Optional[str] = None,
+    bpm_override: Optional[float] = None,
+) -> Dict[str, Any]:
+    """
+    Genera un arreglo MIDI multi-sección de exactitud determinista por ticks absolutos
+    con bolsillo rítmico diferencial, micro-rasgueo de acordes, False Drop pre-drop vacuum,
+    fills cada 8 compases y salidas RC Living Exits.
+    Templates: deep_house_classic, melodic_techno_maceo, air_moon_safari_dreampop,
+               satin_maceo_air_hybrid_64, dub_techno_basic_channel_64.
+    Defaults to saving in ~/Music/FL Studio Bounces/Arrangements/arrangement_<template>.mid.
+    """
+    try:
+        from scripts.arrangement_structure_engine import (
+            ARRANGEMENT_TEMPLATES,
+            generate_arrangement_midi,
+        )
+
+        if template_name not in ARRANGEMENT_TEMPLATES:
+            return {"status": Status.UNSUPPORTED.value,
+                    "error": f"Unknown template '{template_name}'",
+                    "available_templates": list(ARRANGEMENT_TEMPLATES.keys())}
+        if not output_midi:
+            out_file = MUSIC_BOUNCES_DIR / "Arrangements" / f"arrangement_{template_name}.mid"
+            out_file.parent.mkdir(parents=True, exist_ok=True)
+            output_midi = str(out_file)
+        midi_path = generate_arrangement_midi(
+            template_name=template_name,
+            output_path=output_midi,
+            bpm_override=bpm_override,
+        )
+        template = ARRANGEMENT_TEMPLATES[template_name]
+        total_bars = sum(int(sec["bars"]) for sec in template["sections"])
+        mid = mido.MidiFile(midi_path)
+        return {
+            "status": "SUCCESS",
+            "template_name": template_name,
+            "bpm": bpm_override or template["bpm"],
+            "key": template["key"],
+            "total_bars": total_bars,
+            "sections_count": len(template["sections"]),
+            "tracks_count": len(mid.tracks),
+            "midi_file": midi_path,
+            "available_templates": list(ARRANGEMENT_TEMPLATES.keys()),
+        }
+    except Exception as e:
+        logger.error(f"fl_generate_structured_arrangement failed: {e}")
+        return {"status": "ERROR", "error": str(e)}
+
+
+@mcp.tool()
+def fl_remix_mira_ninita_deep_house(
+    source_audio: Optional[str] = None,
+    vocal_stem: Optional[str] = None,
+    keep_other: bool = False,
+    source_bpm_override: Optional[float] = None,
+    source_tuning_cents: Optional[float] = None,
+    profile_name: str = "deep_house",
+    total_bars: int = 64,
+    output_dir: Optional[str] = None,
+    deploy_fl_assets: bool = True,
+) -> Dict[str, Any]:
+    """
+    Genera y masteriza el remix Deep House a 122 BPM de 'Mira Niñita' (Los Jaivas) a 48 kHz / 24-bit:
+      - Armonía Fmaj9 -> Cmaj9 -> G6add9 -> G13sus4 en hemiola 6/8-sobre-4/4 con Rhodes/Celesta y Charango.
+      - Motivos canónicos de Quena andina + Estribillo ('C5 x5 -> B4 -> A4 -> G4'), Kick 49 Hz, Subgrave +6 ms.
+      - Falso Drop en Compás 60 (pulsos 3-4 con lecho analógico -57 dBFS y eco dub no-conmutativo), Living Exit en 64.
+      - Modo híbrido opcional con Demucs (--source-audio / --vocal-stem) y corrección de deriva de cinta vintage.
+      - Exporta Master WAV 48k/24b, MP3 320k, Stems, MIDI Tipo 1, .flp, .pyscript, .scl y audita vía Rubin Gate.
+    Copying the .pyscript/.scl into FL Studio's user folder needs ANTIGRAVITY_ALLOW_SCRIPT_DEPLOY=1.
+    """
+    try:
+        from scripts.mira_ninita_deep_house_122 import build_mira_ninita_deep_house_122
+
+        deploy, deploy_note = _deploy_gate(deploy_fl_assets)
+        res = build_mira_ninita_deep_house_122(
+            source_audio=source_audio,
+            vocal_stem=vocal_stem,
+            keep_other=keep_other,
+            source_bpm_override=source_bpm_override,
+            source_tuning_cents=source_tuning_cents,
+            profile_name=profile_name,
+            total_bars=total_bars,
+            output_dir=output_dir,
+            deploy_fl_assets=deploy,
+        )
+        if deploy_note:
+            res["deploy_note"] = deploy_note
+        return res
+    except Exception as e:
+        logger.error(f"fl_remix_mira_ninita_deep_house failed: {e}")
+        return {"status": "ERROR", "error": str(e)}
+
+
+@mcp.tool()
+def fl_produce_cosmic_house_122(
+    total_bars: int = 64,
+    bpm: float = 122.0,
+    profile_name: str = "deep_house",
+    output_dir: Optional[str] = None,
+    deploy_fl_assets: bool = True,
+) -> Dict[str, Any]:
+    """
+    Produces the 64-bar @ 122 BPM COSMIC HOUSE track at 48 kHz / 24-bit:
+      - Intro (Bars 1-16): pulsating 4-on-the-floor kicks (49 Hz G1), syncopated +6 ms bass, retro synth arps.
+      - Verses (Bars 17-24, 45-52): floating airy Rhodes keys and subtle analog cosmic pads.
+      - Pre-Choruses (Bars 25-32, 53-60): sweeping filtered disco guitars (+ Bar 60 beats 3-4 False Drop).
+      - Drops (Bars 33-44, 61-64): swirling phase-coherent analog leads and dynamic percussion + Living Exit.
+      - Exports Master WAV, 10 discrete stems, SMF Type 1 MIDI, .flp, .pyscript, .scl & Rubin/Zero-Crackle receipt.
+    Copying the .pyscript/.scl into FL Studio's user folder needs ANTIGRAVITY_ALLOW_SCRIPT_DEPLOY=1.
+    """
+    try:
+        from scripts.cosmic_house_groove_122 import build_cosmic_house_122
+
+        deploy, deploy_note = _deploy_gate(deploy_fl_assets)
+        res = build_cosmic_house_122(
+            total_bars=total_bars,
+            bpm=bpm,
+            profile_name=profile_name,
+            output_dir=output_dir,
+            deploy_fl_assets=deploy,
+        )
+        if deploy_note:
+            res["deploy_note"] = deploy_note
+        return res
+    except Exception as e:
+        logger.error(f"fl_produce_cosmic_house_122 failed: {e}")
+        return {"status": "ERROR", "error": str(e)}
 
 
 # ═══════════════════════════════════════════════════════════════
