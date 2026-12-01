@@ -11,6 +11,8 @@ that matches what was asked. Sending a MIDI message proves nothing on its own.
 from __future__ import annotations
 
 import atexit
+import contextlib
+import contextvars
 import json
 import logging
 import os
@@ -31,6 +33,20 @@ DEFAULT_PORT_NAME = "Antigravity MCP Out"
 ENV_PORT = "ANTIGRAVITY_MIDI_PORT"          # use an existing (non-virtual) port, e.g. loopMIDI
 ENV_ACK_TIMEOUT = "ANTIGRAVITY_ACK_TIMEOUT"  # seconds
 TELEMETRY_MAX_AGE_S = 3.0
+
+# When set, commands are built and validated but never sent (dry run).
+_DRY_RUN: contextvars.ContextVar[list | None] = contextvars.ContextVar("antigravity_dry_run", default=None)
+
+
+@contextlib.contextmanager
+def dry_run():
+    """Collect the SysEx frames that would be sent instead of sending them."""
+    planned: list[str] = []
+    token = _DRY_RUN.set(planned)
+    try:
+        yield planned
+    finally:
+        _DRY_RUN.reset(token)
 
 
 class BridgeError(RuntimeError):
@@ -99,6 +115,10 @@ class FLBridge:
 
     def send(self, msg) -> None:
         """Send with one reconnect attempt; raises BridgeError if both fail."""
+        planned = _DRY_RUN.get()
+        if planned is not None:
+            planned.append(f"{msg.hex() if hasattr(msg, 'hex') else msg}")
+            return
         with self._lock:
             for attempt in (1, 2):
                 p = self.port()
@@ -132,6 +152,13 @@ class FLBridge:
         import mido
 
         req = self._new_request()
+        planned = _DRY_RUN.get()
+        if planned is not None:
+            frame = proto.build_frame(op, self.session_id, req, payload)
+            hexframe = " ".join(f"{b:02X}" for b in (0xF0, *frame, 0xF7))
+            planned.append(hexframe)
+            return CommandResult(Status.NOT_TESTED, req, f"dry run: would send SysEx {hexframe}; nothing sent",
+                                 extra={"frame": hexframe})
         try:
             ack_dir = runtime_dir() / "acks"
             ack_dir.mkdir(mode=0o700, exist_ok=True)

@@ -16,6 +16,7 @@ Aligned with:
 
 import ast
 import contextlib
+import contextvars
 import functools
 import inspect
 import json
@@ -32,8 +33,9 @@ from typing import Any, Dict, List, Optional, Tuple
 import mido
 from mcp.server.fastmcp import FastMCP
 
+import antigravity_journal as journal
 import antigravity_protocol as proto
-from antigravity_bridge import CommandResult, get_bridge
+from antigravity_bridge import CommandResult, dry_run, get_bridge
 from antigravity_security import (
     Capability,
     PathGuard,
@@ -167,14 +169,97 @@ def _guard_arguments(fn_name: str, bound: inspect.BoundArguments) -> List[Path]:
     return reserved
 
 
+# Tools that change FL Studio state. They gain two keyword arguments:
+#   dry_run: build/validate the SysEx frames and report them, send nothing;
+#   idempotency_key: a retry with the same key + same arguments replays the
+#                    verified result instead of applying the change twice.
+# Every call is journalled (antigravity_journal, private runtime dir).
+TRANSACTIONAL_TOOLS = {
+    "fl_transport_control", "fl_set_tempo", "fl_set_mixer_volume", "fl_set_mixer_pan",
+    "fl_mute_track", "fl_solo_track", "fl_set_mixer_stereo_separation", "fl_setup_sidechain",
+    "fl_select_mixer_track", "fl_toggle_window", "fl_channel_rack_control", "fl_marker_navigation",
+    "fl_apply_exergic_mixer_matrix", "fl_send_raw_midi",
+}
+_IN_TRANSACTION: contextvars.ContextVar[bool] = contextvars.ContextVar("antigravity_in_tx", default=False)
+
+
+def _blocked(sig, msg: str, **extra):
+    if sig.return_annotation in (str, "str"):
+        return tag(Status.BLOCKED, msg)
+    return {"status": Status.BLOCKED.value, "error": msg, **extra}
+
+
+def _run_transaction(fn, sig, bound, dry: bool, key: Optional[str]):
+    """Journal + idempotency + dry-run around one state-changing tool call."""
+    try:
+        key = journal.validate_key(key)
+    except SecurityError as e:
+        return _blocked(sig, f"invalid argument: {e}")
+    bridge = get_bridge()
+    tx = journal.Transaction(fn.__name__, dict(bound.arguments), key=key, dry_run=dry,
+                             session=f"{bridge.session_id:07x}")
+    try:
+        if key and not dry:
+            prev = journal.find(key)
+            if prev is not None:
+                if prev.get("args_sha256") != tx.digest:
+                    return _blocked(sig, f"idempotency_key {key!r} was already used for "
+                                         f"{prev.get('tool')} with different arguments")
+                if prev.get("status") in journal.VERIFIED:
+                    note = f"idempotent replay of transaction {prev['transaction_id']}; nothing re-sent"
+                    res = prev.get("result")
+                    return {**res, "idempotent_replay": prev["transaction_id"]} if isinstance(res, dict) \
+                        else f"{res}\n({note})"
+        tx.start()
+    except (OSError, SecurityError) as e:
+        return _blocked(sig, f"transaction journal unavailable: {e}")
+
+    token = _IN_TRANSACTION.set(True)
+    try:
+        if dry:
+            with dry_run() as planned:
+                result = fn(*bound.args, **bound.kwargs)
+        else:
+            planned = None
+            result = fn(*bound.args, **bound.kwargs)
+    finally:
+        _IN_TRANSACTION.reset(token)
+    status = classify_result(result)[0].value
+    try:
+        tx.complete(status, result)
+    except (OSError, SecurityError) as e:
+        logger.error("journal write failed for %s: %s", tx.id, e)
+    if isinstance(result, dict):
+        return {**result, "transaction_id": tx.id, **({"planned_frames": planned} if dry else {})}
+    extra = f"\n(transaction {tx.id}" + (f"; dry run, planned frames: {planned})" if dry else ")")
+    return f"{result}{extra}"
+
+
+def _dry_run_active() -> bool:
+    import antigravity_bridge
+    return antigravity_bridge._DRY_RUN.get() is not None
+
+
+def _transactional_signature(sig):
+    params = list(sig.parameters.values()) + [
+        inspect.Parameter("dry_run", inspect.Parameter.KEYWORD_ONLY, default=False, annotation=bool),
+        inspect.Parameter("idempotency_key", inspect.Parameter.KEYWORD_ONLY, default=None,
+                          annotation=Optional[str]),
+    ]
+    return sig.replace(parameters=params)
+
+
 def _guarded(fn):
     sig = inspect.signature(fn)
     for pname in sig.parameters:
         if pname not in PATH_PARAMS and pname not in _NOT_PATHS and any(h in pname for h in _PATHLIKE_HINTS):
             raise RuntimeError(f"{fn.__name__}.{pname} looks like a path but has no PathGuard policy")
+    transactional = fn.__name__ in TRANSACTIONAL_TOOLS
 
     @functools.wraps(fn)
     def wrapper(*args, **kwargs):
+        dry = bool(kwargs.pop("dry_run", False)) if transactional else False
+        key = kwargs.pop("idempotency_key", None) if transactional else None
         bound = sig.bind(*args, **kwargs)
         MUSIC_BOUNCES_DIR.mkdir(parents=True, exist_ok=True)  # at call time, never at import
         try:
@@ -189,11 +274,15 @@ def _guarded(fn):
             # stdout is the MCP stdio channel: legacy scripts print() progress,
             # which would corrupt JSON-RPC framing. Route it to stderr.
             with contextlib.redirect_stdout(sys.stderr):
+                if transactional and not _IN_TRANSACTION.get():
+                    return _run_transaction(fn, sig, bound, dry, key)
                 return fn(*bound.args, **bound.kwargs)
         finally:
             for p in reserved:
                 PathGuard.release_if_empty(p)
 
+    if transactional:
+        wrapper.__signature__ = _transactional_signature(sig)
     return wrapper
 
 
@@ -586,35 +675,73 @@ def fl_apply_exergic_mixer_matrix() -> str:
         {"track": 7, "name": "Swung Hats & Percs", "vol": 0.20, "pan": 0.10, "sep": -0.60},
     ]
 
-    applied = []
-    statuses = []
+    b = get_bridge()
+
+    def vol(t, v):
+        return b.command(proto.OP_MIXER_VOLUME, [*proto.enc_u(t, 2), proto.VOLUME_MODE_FADER, *proto.enc_unit(v)])
+
+    def pan(t, p):
+        return b.command(proto.OP_MIXER_PAN, [*proto.enc_u(t, 2), *proto.enc_signed_unit(p)])
+
+    def sep(t, x):
+        return b.command(proto.OP_MIXER_STEREO_SEP, [*proto.enc_u(t, 2), *proto.enc_signed_unit(x)])
+
+    def route(src, dst, on):
+        return b.command(proto.OP_MIXER_ROUTE, [*proto.enc_u(src, 2), *proto.enc_u(dst, 2), 1 if on else 0])
+
+    undo = {"vol": vol, "pan": pan, "sep": sep}
+    applied: List[str] = []
+    done: List[Tuple[str, tuple, CommandResult]] = []  # verified steps, for rollback
+    failure: Optional[str] = None
     for item in matrix:
         t_id = item["track"]
-        steps = [
-            fl_set_mixer_volume(t_id, item["vol"]),
-            fl_set_mixer_pan(t_id, item["pan"]),
-            fl_set_mixer_stereo_separation(t_id, item["sep"]),
-        ]
+        plan = [("vol", (t_id,), lambda t=t_id, v=item["vol"]: vol(t, v), f"Mixer track {t_id} volume set to {item['vol']:.2f}"),
+                ("pan", (t_id,), lambda t=t_id, p=item["pan"]: pan(t, p), f"Mixer track {t_id} panning set to {item['pan']:+.2f}"),
+                ("sep", (t_id,), lambda t=t_id, x=item["sep"]: sep(t, x), f"Track {t_id} stereo separation set to {item['sep']:+.2f}")]
         if "sc_src" in item:
-            steps.append(fl_setup_sidechain(item["sc_src"], t_id))
-        statuses += [classify_result(x)[0] for x in steps]
+            plan.append(("route", (item["sc_src"], t_id), lambda s_=item["sc_src"], d=t_id: route(s_, d, True),
+                         f"Sidechain route Track {item['sc_src']:02d} ===> Track {t_id:02d}"))
         applied.append(f"Track {t_id} ({item['name']}): Vol={item['vol']}, Pan={item['pan']:+.2f}, Sep={item['sep']:+.2f}")
-        applied += [f"    {x}" for x in steps]
+        for kind, key_args, run, label in plan:
+            res = run()
+            applied.append(f"    {_result_text(res, label)}")
+            if res.status is Status.NOT_TESTED:  # dry run
+                continue
+            if not res.ok:
+                failure = f"{label}: {res.status.value} ({res.detail})"
+                if res.ack and (res.ack.get("readback") or {}).get("before") is not None:
+                    done.append((kind, key_args, res))  # partially applied: undo it too
+                break
+            done.append((kind, key_args, res))
+        if failure:
+            break
 
-    if all(st is Status.PASS_VERIFIED for st in statuses):
-        overall = Status.PASS_VERIFIED
-    elif all(st in (Status.PASS_VERIFIED, Status.SIMULATED) for st in statuses):
-        overall = Status.SIMULATED
-    elif any(st is Status.FAIL for st in statuses):
-        overall = Status.FAIL
-    else:
-        overall = Status.BLOCKED
-    verified = sum(st in (Status.PASS_VERIFIED, Status.SIMULATED) for st in statuses)
-    logger.info("Exergic Mixer Matrix: %s (%d/%d verified)", overall.value, verified, len(statuses))
-    head = (f"Successfully applied C5-REAL Exergic Mixer Matrix to FL Studio ({verified}/{len(statuses)} mutations verified):"
-            if overall in (Status.PASS_VERIFIED, Status.SIMULATED)
-            else f"C5-REAL Exergic Mixer Matrix NOT fully applied ({verified}/{len(statuses)} mutations verified):")
-    return tag(overall, head) + "\n" + "\n".join(applied)
+    total = sum(4 if "sc_src" in m else 3 for m in matrix)
+    if failure is None:
+        statuses = [r.status for _, _, r in done]
+        if not done:
+            overall = Status.NOT_TESTED
+            head = f"C5-REAL Exergic Mixer Matrix dry run: {total} mutations planned, nothing sent:"
+        else:
+            overall = Status.PASS_VERIFIED if all(st is Status.PASS_VERIFIED for st in statuses) else Status.SIMULATED
+            head = f"Successfully applied C5-REAL Exergic Mixer Matrix to FL Studio ({len(done)}/{total} mutations verified):"
+        logger.info("Exergic Mixer Matrix: %s (%d/%d)", overall.value, len(done), total)
+        return tag(overall, head) + "\n" + "\n".join(applied)
+
+    # Roll back every verified mutation, newest first, to the value FL reported before it.
+    rollback_lines, restored = [], 0
+    for kind, key_args, res in reversed(done):
+        before = (res.ack or {}).get("readback", {}).get("before")
+        if before is None:
+            rollback_lines.append(f"    rollback {kind}{key_args}: no prior value reported; left as is")
+            continue
+        rb = route(*key_args, bool(before)) if kind == "route" else undo[kind](key_args[0], float(before))
+        restored += int(rb.ok)
+        rollback_lines.append(f"    rollback {_result_text(rb, f'{kind}{key_args} -> {before}')}")
+    head = (f"C5-REAL Exergic Mixer Matrix NOT applied: {failure}. "
+            f"Rolled back {restored}/{len(done)} applied mutations.")
+    logger.warning("Exergic Mixer Matrix failed and rolled back %d/%d", restored, len(done))
+    return tag(Status.FAIL, head) + "\n" + "\n".join(applied) + "\nRollback:\n" + "\n".join(rollback_lines)
 
 
 @mcp.tool()
@@ -1046,6 +1173,8 @@ def fl_send_raw_midi(channel: int, message_type: str, data1: int, data2: int = 0
         msg = mido.Message("pitchwheel", channel=chan, pitch=d1)
     else:
         msg = mido.Message("program_change", channel=chan, program=d1)
+    if _dry_run_active():
+        return tag(Status.NOT_TESTED, f"dry run: would send MIDI {msg} ({msg.hex()}); nothing sent")
     try:
         get_bridge().send(msg)
     except Exception as e:
