@@ -26,6 +26,7 @@ Synthesizes a high-energy dancefloor House version without losing the avant-gard
 5. Deterministic C5 Rubin Acoustic Linter verification (Crest Factor >= 12 dB, Coherence >= 0.95).
 """
 
+import os
 import sys
 import math
 import numpy as np
@@ -227,8 +228,10 @@ def get_vocal_bum_tracks(sr=SAMPLE_RATE):
     wav_path = vocal_dir / "la_voz_bum12_alvaro.wav"
     if not wav_path.exists():
         mp3_path = vocal_dir / "la_voz_bum12_alvaro.mp3"
-        cmd = f'edge-tts --voice es-ES-AlvaroNeural --text "La voz... bum, bum, bum, bum, bum, bum, bum, bum, bum, bum, bum, bum." --write-media "{mp3_path}" && ffmpeg -y -i "{mp3_path}" -ar 44100 "{wav_path}"'
-        subprocess.run(cmd, shell=True, check=True)
+        text = "La voz... bum, bum, bum, bum, bum, bum, bum, bum, bum, bum, bum, bum."
+        subprocess.run(["edge-tts", "--voice", "es-ES-AlvaroNeural", "--text", text,
+                        "--write-media", str(mp3_path)], check=True)
+        subprocess.run(["ffmpeg", "-y", "-i", str(mp3_path), "-ar", "44100", str(wav_path)], check=True)
         
     data, in_sr = sf.read(str(wav_path))
     if data.ndim > 1:
@@ -726,6 +729,11 @@ if __name__ == "__main__":
     compile_flp_project(stems_path, target_flp)
     
     print("\n════ RUNNING DETERMINISTIC C5 RUBIN ACOUSTIC AUDITOR ════")
-    cmd_audit = f"python3 /Users/borjafernandezangulo/.gemini/config/skills/c5-rubin-acoustic-linter/scripts/audit_acoustic_exergy.py '{master_wav}'"
-    subprocess.run(cmd_audit, shell=True, check=True)
+    # In-repo acoustic gate (the external ~/.gemini linter is not part of this repo).
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    from antigravity_truth import audit_audio
+    audit = audit_audio(master_wav)
+    print(audit)
+    if audit["status"] != "PASS_VERIFIED":
+        raise SystemExit(f"acoustic gate failed: {audit.get('reason')}")
     print("═════════════════════════════════════════════════════════\n")

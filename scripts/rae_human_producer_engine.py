@@ -25,6 +25,7 @@ sintetice y mezcle música indistinguible de un productor e intérprete humano:
 
 import json
 import math
+import os
 import sys
 import wave
 from pathlib import Path
@@ -45,8 +46,11 @@ from scripts.mastering_reverse_engine_fl import (  # noqa: E402
     compute_true_peak_dbtp,
 )
 
-BOUNCES_DIR = Path.home() / "Music/FL Studio Bounces/RAE_Human_Engine"
-DOC_GUIDE_PATH = WORKSPACE_DIR / "docs/fl_studio_rae_human_production_protocol.md"
+# All generated output lives under the bounces dir (never inside the repo).
+BOUNCES_DIR = Path(
+    os.environ.get("ANTIGRAVITY_BOUNCES_DIR") or (Path.home() / "Music/FL Studio Bounces")
+).expanduser() / "RAE_Human_Engine"
+DOC_GUIDE_PATH = BOUNCES_DIR / "docs/fl_studio_rae_human_production_protocol.md"
 
 
 # -----------------------------------------------------------------------------
@@ -1598,7 +1602,7 @@ def synthesize_andras_lindstrom_128step_balearic_opening(
     from scripts.fl_flp_project_builder import FLPProjectBuilder
 
     BOUNCES_DIR.mkdir(parents=True, exist_ok=True)
-    local_track_dir = WORKSPACE_DIR / "samples" / "Borja_Moskv_Yolando_Moon"
+    local_track_dir = BOUNCES_DIR / "Borja_Moskv_Yolando_Moon"
     local_track_dir.mkdir(parents=True, exist_ok=True)
 
     bars = 16  # 2 ciclos completos de 128 pasos = 256 pasos (~31.48s @ 122 BPM)
