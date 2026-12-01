@@ -27,14 +27,28 @@ classifiers = [
 dependencies = [
     "mcp>=1.2.0,<2",
     "mido>=1.3.0",
+    # mido's default backend; without it the virtual "Antigravity MCP Out" port
+    # cannot be opened and every FL control tool returns "Could not open MIDI port".
+    "python-rtmidi>=1.5.0",
     "numpy>=1.24.0",
     "scipy>=1.10.0",
+    "soundfile>=0.12.0",
 ]
 
 [project.optional-dependencies]
+# Vocal-stem remix tools (fl_remix_mira_ninita_deep_house, Everything House 124).
+# Heavy: pulls numba/llvmlite.
+analysis = [
+    "librosa>=0.10.0",
+]
+# Swarm1000 TUI cockpit.
+cockpit = [
+    "rich>=13.0.0",
+]
 dev = [
     "pytest>=8.0.0",
     "ruff>=0.4.0",
+    "librosa>=0.10.0",
 ]
 
 [project.scripts]

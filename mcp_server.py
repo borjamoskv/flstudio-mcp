@@ -323,18 +323,28 @@ def fl_set_tempo(bpm: float) -> str:
 # ═══════════════════════════════════════════════════════════════
 # 3. MIXER CONTROLS (125 TRACKS)
 # ═══════════════════════════════════════════════════════════════
+def _bipolar_to_cc(value: float) -> int:
+    """Maps -1.0..+1.0 to a CC byte the controller decodes as (cc - 64) / 64.
+
+    0.0 lands exactly on 64 (center); +1.0 clamps to 127 (+0.984).
+    """
+    return max(0, min(127, round(float(value) * 64.0 + 64.0)))
+
+
 @mcp.tool()
 def fl_set_mixer_volume(track_id: int, volume: float) -> str:
     """
     Sets volume for a mixer track (0 = Master, 1-125 = Tracks).
-    volume: 0.0 (silent) to 1.0 (100% / 0dB).
+    volume: FL Studio's normalized fader value, 0.0 (silent) to 1.0.
+    0.8 = 0 dB (unity, FL's default fader position); 1.0 = about +5.6 dB (fader maximum).
+    Use 0.8 for unity gain, never 1.0. Sent as 7-bit MIDI, so resolution is 128 steps.
     """
     port = get_midi_port()
     if not port:
         return "Error: Could not open MIDI port."
 
     track_id = max(0, min(125, int(track_id)))
-    vol_byte = max(0, min(127, int(volume * 127)))
+    vol_byte = max(0, min(127, round(volume * 127)))
     # Channel 0 (Ch 1), control = track_id
     port.send(mido.Message('control_change', channel=0, control=track_id, value=vol_byte))
     logger.info("Track %d volume → %.2f", track_id, volume)
@@ -352,7 +362,7 @@ def fl_set_mixer_pan(track_id: int, pan: float) -> str:
         return "Error: Could not open MIDI port."
 
     track_id = max(0, min(125, int(track_id)))
-    pan_byte = max(0, min(127, int((pan + 1.0) * 63.5)))
+    pan_byte = _bipolar_to_cc(pan)
     # Channel 1 (Ch 2), control = track_id
     port.send(mido.Message('control_change', channel=1, control=track_id, value=pan_byte))
     logger.info("Track %d pan → %+.2f", track_id, pan)
@@ -401,7 +411,7 @@ def fl_set_mixer_stereo_separation(track_id: int, separation: float) -> str:
         return "Error: Could not open MIDI port."
 
     track_id = max(0, min(125, int(track_id)))
-    sep_byte = max(0, min(127, int((separation + 1.0) * 63.5)))
+    sep_byte = _bipolar_to_cc(separation)
     # Channel 4 (Ch 5), control = track_id
     port.send(mido.Message('control_change', channel=4, control=track_id, value=sep_byte))
     logger.info("Track %d stereo separation → %+.2f", track_id, separation)

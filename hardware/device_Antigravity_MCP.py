@@ -24,6 +24,25 @@ TELEMETRY_PATH = "/tmp/antigravity_fl_telemetry.json"
 _last_telemetry_time = 0.0
 
 
+def _get_bpm():
+    """Current project tempo in BPM.
+
+    FL stores tempo as BPM * 1000; FL's tempo range is 10-522 BPM, so any value
+    above 1000 is the scaled form.
+    """
+    raw = float(mixer.getCurrentTempo())
+    return raw / 1000.0 if raw > 1000.0 else raw
+
+
+def _set_bpm(bpm):
+    """Sets the project tempo through the documented REC_Tempo event (BPM * 1000)."""
+    general.processRECEvent(
+        midi.REC_Tempo,
+        round(bpm * 1000),
+        midi.REC_Control | midi.REC_UpdateControl,
+    )
+
+
 def UpdateTelemetry(force=False):
     """Writes real-time closed-loop DAW telemetry for the Antigravity MCP server."""
     global _last_telemetry_time
@@ -33,9 +52,7 @@ def UpdateTelemetry(force=False):
     _last_telemetry_time = now
 
     try:
-        cur_bpm = None
-        if hasattr(general, "getBPM"):
-            cur_bpm = round(general.getBPM() / 1000.0, 2)
+        cur_bpm = round(_get_bpm(), 3)
 
         data = {
             "version": VERSION,
@@ -271,8 +288,7 @@ def OnMidiMsg(event):
                 transport.globalTransport(midi.FPT_Metronome, 1)
                 event.handled = True
             elif cc_num == 15:  # BPM Setting: val + 60 (e.g. 60 + 56 = 116 BPM)
-                bpm_val = (val + 60) * 1000
-                general.setBPM(bpm_val)
+                _set_bpm(val + 60)
                 ui.setHintMsg(f"BPM set to {val + 60}")
                 event.handled = True
             elif cc_num == 16:  # Undo
