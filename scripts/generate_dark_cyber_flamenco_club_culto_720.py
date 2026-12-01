@@ -21,6 +21,10 @@ import numpy as np
 import soundfile as sf
 from pathlib import Path
 import scipy.signal as signal
+try:
+    from audio_headroom import limit_audio
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_audio
 
 SAMPLE_RATE = 44100
 DURATION_SEC = 440.0  # 7:20 exactos
@@ -470,7 +474,7 @@ def render_dark_cyber_flamenco_club_culto():
 
     master_path = bounces_dir / "BORJA MOSKV - Bulería de Chentsov Ω [7:20].wav"
     print(f"[*] Guardando Master Stereo Oficial en: {master_path}")
-    sf.write(str(master_path), stereo_master, SAMPLE_RATE, subtype='PCM_24')
+    sf.write(str(master_path), limit_audio(stereo_master), SAMPLE_RATE, subtype='PCM_24')
 
     # Guardar 10 discrete stems
     stems_dict = {
@@ -492,7 +496,7 @@ def render_dark_cyber_flamenco_club_culto():
         peak_s = np.max(np.abs(data))
         if peak_s > 0.95:
             data = data * (0.891 / peak_s)
-        sf.write(str(p_stem), data, SAMPLE_RATE, subtype='PCM_24')
+        sf.write(str(p_stem), limit_audio(data), SAMPLE_RATE, subtype='PCM_24')
         print(f"    ✓ {fname}")
 
     # Compilar proyecto FL Studio (.flp)

@@ -11,6 +11,10 @@ import wave
 import json
 from pathlib import Path
 from typing import Dict, Any
+try:
+    from bounces_path import bounces_root
+except ImportError:  # imported as scripts.<module>
+    from scripts.bounces_path import bounces_root
 
 
 def analyze_audio_spectrum(wav_path: Path, max_duration_sec: float = 30.0) -> Dict[str, Any]:
@@ -147,6 +151,6 @@ def analyze_audio_spectrum(wav_path: Path, max_duration_sec: float = 30.0) -> Di
 
 
 if __name__ == "__main__":
-    p = Path.home() / "Music/FL Studio Bounces/Dark_Cyber_Flamenco_Audio_Preview_16Bars.wav"
+    p = bounces_root() / "Dark_Cyber_Flamenco_Audio_Preview_16Bars.wav"
     report = analyze_audio_spectrum(p)
     print(json.dumps(report, indent=2))

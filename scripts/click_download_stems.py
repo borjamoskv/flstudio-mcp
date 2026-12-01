@@ -4,6 +4,7 @@ import time
 from PIL import Image
 import os
 import subprocess
+import tempfile
 
 STEM_IDS = [
     ('1CQZNpxUCqEqstWizrbDXTB4JfISxD6DL', '03_bass.wav'),
@@ -20,8 +21,9 @@ STEM_IDS = [
 OUTPUT_DIR = os.path.expanduser('~/Downloads')
 
 def find_blue_button_and_click():
-    screenshot_path = '/tmp/screen.png'
-    os.system(f'screencapture -x {screenshot_path}')
+    fd, screenshot_path = tempfile.mkstemp(suffix=".png")
+    os.close(fd)
+    subprocess.run(["screencapture", "-x", screenshot_path], check=True)
     img = Image.open(screenshot_path).convert('RGB')
     width, height = img.size
     

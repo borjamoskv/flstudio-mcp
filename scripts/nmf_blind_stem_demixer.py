@@ -22,6 +22,14 @@ from pathlib import Path
 from typing import Dict, Any, Optional, Tuple
 import numpy as np
 from scipy import signal
+try:
+    from audio_headroom import limit_pcm_bytes
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_pcm_bytes
+try:
+    from bounces_path import bounces_root
+except ImportError:  # imported as scripts.<module>
+    from scripts.bounces_path import bounces_root
 
 logger = logging.getLogger("FLStudio-NMFDemixer")
 
@@ -99,7 +107,7 @@ def demix_multitrack_nmf_blind(
     - Air / Atmosphere
     """
     if not input_wav:
-        bounces_dir = Path.home() / "Music" / "FL Studio Bounces"
+        bounces_dir = bounces_root()
         default_wav = bounces_dir / "Dark_Cyber_Flamenco_Audio_Preview_16Bars.wav"
         if not default_wav.exists():
             from scripts.fl_headless_audio_synthesizer import render_headless_dark_cyber_flamenco
@@ -181,7 +189,7 @@ def demix_multitrack_nmf_blind(
 
     # Output directory
     if not output_dir:
-        out_dir = Path.home() / "Music" / "FL Studio Bounces" / "Demixed" / in_file.stem
+        out_dir = bounces_root() / "Demixed" / in_file.stem
     else:
         out_dir = Path(output_dir).expanduser().resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -216,7 +224,7 @@ def demix_multitrack_nmf_blind(
             wf.setnchannels(1)
             wf.setsampwidth(2)
             wf.setframerate(sr)
-            wf.writeframes(int16_out.tobytes())
+            wf.writeframes(limit_pcm_bytes(int16_out.tobytes(), wf))
 
         separated_stems[cat_name] = str(out_path)
 

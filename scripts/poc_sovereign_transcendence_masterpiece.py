@@ -36,6 +36,14 @@ import logging
 from pathlib import Path
 from typing import Dict, Any
 import numpy as np
+try:
+    from audio_headroom import limit_pcm_bytes
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_pcm_bytes
+try:
+    from bounces_path import bounces_root
+except ImportError:  # imported as scripts.<module>
+    from scripts.bounces_path import bounces_root
 
 # Ensure scripts directory is on sys.path
 SCRIPTS_DIR = Path(__file__).resolve().parent
@@ -65,7 +73,7 @@ def run_sovereign_transcendence_poc() -> Dict[str, Any]:
     logger.info("═══ Launching POC: Sovereign Transcendence End-to-End Masterpiece ═══")
 
     # Establish centralized vault directory
-    poc_dir = Path.home() / "Music" / "FL Studio Bounces" / "POC_Sovereign_Transcendence"
+    poc_dir = bounces_root() / "POC_Sovereign_Transcendence"
     stems_dir = poc_dir / "Stems"
     scores_dir = poc_dir / "Scores"
     master_dir = poc_dir / "Master"
@@ -216,7 +224,7 @@ def run_sovereign_transcendence_poc() -> Dict[str, Any]:
         wf.setnchannels(2)
         wf.setsampwidth(2)
         wf.setframerate(sr)
-        wf.writeframes(i16.tobytes())
+        wf.writeframes(limit_pcm_bytes(i16.tobytes(), wf))
 
     logger.info("Step 4B: Simulating 3D Binaural Room Impulse Response (ISM method)…")
     brir_wav = master_dir / "PreMaster_Convolved_ISM_3DAcoustics.wav"

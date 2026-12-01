@@ -15,6 +15,10 @@ import wave
 import os
 import random
 import mido
+try:
+    from audio_headroom import limit_pcm_bytes
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_pcm_bytes
 
 # Ensure target directories
 WORKSPACE_DIR = os.path.expanduser("~/10_PROJECTS/flstudio-mcp")
@@ -68,7 +72,7 @@ def generate_maceo_plex_flow_kick(
         packed = bytearray()
         for sample in samples:
             packed.extend(struct.pack('<h', sample))
-        wav_file.writeframes(packed)
+        wav_file.writeframes(limit_pcm_bytes(packed, wav_file))
 
     return output_path
 

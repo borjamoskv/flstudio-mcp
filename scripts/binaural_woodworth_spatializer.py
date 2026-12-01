@@ -19,6 +19,14 @@ from pathlib import Path
 from typing import Dict, Any, Tuple, Optional
 import numpy as np
 from scipy import signal
+try:
+    from audio_headroom import limit_pcm_bytes
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_pcm_bytes
+try:
+    from bounces_path import bounces_root
+except ImportError:  # imported as scripts.<module>
+    from scripts.bounces_path import bounces_root
 
 logger = logging.getLogger("FLStudio-Binaural3D")
 
@@ -193,7 +201,7 @@ def spatialize_binaural_woodworth(
     int16_stereo = np.clip(stereo * 32767.0, -32768, 32767).astype(np.int16)
 
     if not output_wav:
-        out_dir = Path.home() / "Music" / "FL Studio Bounces" / "Binaural_3D"
+        out_dir = bounces_root() / "Binaural_3D"
         out_dir.mkdir(parents=True, exist_ok=True)
         stem_name = in_path.stem
         output_file = out_dir / f"{stem_name}_Binaural3D_Az{int(azimuth_deg)}_El{int(elevation_deg)}.wav"
@@ -205,7 +213,7 @@ def spatialize_binaural_woodworth(
         wf.setnchannels(2)
         wf.setsampwidth(2)
         wf.setframerate(sample_rate)
-        wf.writeframes(int16_stereo.tobytes())
+        wf.writeframes(limit_pcm_bytes(int16_stereo.tobytes(), wf))
 
     return {
         "status": "SUCCESS",
@@ -224,7 +232,7 @@ def spatialize_binaural_woodworth(
 
 
 if __name__ == "__main__":
-    test_in = Path.home() / "Music/FL Studio Bounces/Dark_Cyber_Flamenco_Audio_Preview_16Bars.wav"
+    test_in = bounces_root() / "Dark_Cyber_Flamenco_Audio_Preview_16Bars.wav"
     if test_in.exists():
         res = spatialize_binaural_woodworth(str(test_in), azimuth_deg=45.0, elevation_deg=20.0, distance_m=1.5)
         print("Binaural 3D Spatializer output:", res)

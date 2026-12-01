@@ -11,6 +11,14 @@ import math
 import struct
 import wave
 from pathlib import Path
+try:
+    from audio_headroom import limit_pcm_bytes
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_pcm_bytes
+try:
+    from bounces_path import bounces_root
+except ImportError:  # imported as scripts.<module>
+    from scripts.bounces_path import bounces_root
 
 SAMPLE_RATE = 44100
 BPM = 112.0
@@ -156,13 +164,13 @@ def render_dark_cyber_flamenco_wav(output_path: Path) -> Path:
         wf.setnchannels(2)
         wf.setsampwidth(2)
         wf.setframerate(SAMPLE_RATE)
-        wf.writeframes(raw_frames)
+        wf.writeframes(limit_pcm_bytes(raw_frames, wf))
 
     return output_path
 
 
 if __name__ == "__main__":
-    bounces_dir = Path.home() / "Music/FL Studio Bounces"
+    bounces_dir = bounces_root()
     out_wav = bounces_dir / "Dark_Cyber_Flamenco_Audio_Preview_16Bars.wav"
     render_dark_cyber_flamenco_wav(out_wav)
     print(f"✅ Rendered Headless Audio Preview: {out_wav} ({out_wav.stat().st_size / 1024:.1f} KB)")

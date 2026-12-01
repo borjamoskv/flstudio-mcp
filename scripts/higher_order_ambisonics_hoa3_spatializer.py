@@ -24,6 +24,14 @@ import logging
 from pathlib import Path
 from typing import Dict, Any, Optional, Tuple
 import numpy as np
+try:
+    from audio_headroom import limit_pcm_bytes
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_pcm_bytes
+try:
+    from bounces_path import bounces_root
+except ImportError:  # imported as scripts.<module>
+    from scripts.bounces_path import bounces_root
 
 logger = logging.getLogger("FLStudio-HOA3")
 
@@ -136,7 +144,7 @@ def encode_higher_order_ambisonics_hoa3(
         if p.exists():
             target_path = p
 
-    bounces_dir = Path.home() / "Music" / "FL Studio Bounces"
+    bounces_dir = bounces_root()
 
     if not target_path:
         candidates = list(bounces_dir.glob("**/*.wav"))
@@ -223,7 +231,7 @@ def encode_higher_order_ambisonics_hoa3(
         right_ear = (right_ear / peak) * 0.88
 
     # Centralized export
-    out_dir = Path.home() / "Music" / "FL Studio Bounces" / "Ambisonics_HOA3"
+    out_dir = bounces_root() / "Ambisonics_HOA3"
     out_dir.mkdir(parents=True, exist_ok=True)
 
     if not output_wav:
@@ -239,7 +247,7 @@ def encode_higher_order_ambisonics_hoa3(
         wf.setnchannels(2)
         wf.setsampwidth(2)
         wf.setframerate(sr)
-        wf.writeframes(int16_out.tobytes())
+        wf.writeframes(limit_pcm_bytes(int16_out.tobytes(), wf))
 
     return {
         "status": "SUCCESS",

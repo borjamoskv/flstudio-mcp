@@ -1,40 +1,38 @@
 # FL Studio Native MCP Server & Telemetry Bridge
 
-> **Real-Time Model Context Protocol (FastMCP) Server, MIDI Groove Generator & Psychoacoustic Mixing Bridge for FL Studio 2025.**
+> **Model Context Protocol (FastMCP) server that controls FL Studio through a verified SysEx request/ACK bridge, plus offline MIDI/audio generators.**
 
-[![CI Actions](https://img.shields.io/badge/CI_Workflow-Passing-brightgreen?style=flat-square)](https://github.com/borjamoskv/flstudio-mcp/actions)
+[![CI](https://github.com/borjamoskv/flstudio-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/borjamoskv/flstudio-mcp/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](./LICENSE)
-[![Python](https://img.shields.io/badge/Python-3.10%2B-orange?style=flat-square)](./mcp_server.py)
+[![Python](https://img.shields.io/badge/Python-3.10%2B-orange?style=flat-square)](./pyproject.toml)
 
-**Repository:** `flstudio-mcp`  
-**Location:** `/Users/borjafernandezangulo/10_PROJECTS/flstudio-mcp`
-
-Servidor MCP nativo (Model Context Protocol) basado en **FastMCP** para control, orquestación y mezcla en tiempo real de **FL Studio 2025** mediante agentes de IA soberanos.
+The principle: a command only counts as done when FL Studio confirms it. Sending
+a MIDI message is not evidence. Every result carries one canonical state:
+`PASS_VERIFIED`, `FAIL`, `BLOCKED`, `UNSUPPORTED`, `SIMULATED` or `NOT_TESTED`.
 
 ---
 
 ## ⚡ Quickstart & Installation
 
-Para ejecutar el servidor MCP nativo por entrada/salida estándar (`stdio`):
-
 ```bash
 git clone https://github.com/borjamoskv/flstudio-mcp.git
 cd flstudio-mcp
-python3 mcp_server.py
+python3 -m pip install -e ".[midi,audio]"   # midi = python-rtmidi (real virtual port)
+python3 mcp_server.py                        # stdio transport
 ```
 
-### Configuración en Antigravity / Claude Desktop
+Then copy `hardware/device_Antigravity_MCP.py` into
+`Documents/Image-Line/FL Studio/Settings/Hardware/AntigravityMCP/` and enable it
+for the **Antigravity MCP Out** input in *Options → MIDI Settings*.
 
-Añadir a la configuración de MCP (`mcp.json`):
+### MCP client configuration (`mcp.json`)
 
 ```json
 {
   "mcpServers": {
     "flstudio": {
       "command": "python3",
-      "args": [
-        "/Users/borjafernandezangulo/10_PROJECTS/flstudio-mcp/mcp_server.py"
-      ]
+      "args": ["/path/to/flstudio-mcp/mcp_server.py"]
     }
   }
 }
@@ -46,34 +44,71 @@ Añadir a la configuración de MCP (`mcp.json`):
 
 ```mermaid
 flowchart TD
-    classDef agent fill:#1e293b,stroke:#38bdf8,stroke-width:2px,color:#f8fafc
-    classDef bridge fill:#064e3b,stroke:#34d399,stroke-width:2px,color:#f8fafc
-    classDef daw fill:#450a0a,stroke:#f87171,stroke-width:2px,color:#f8fafc
-
-    A["Autonomous AI Agent (MCP Client)<br/>Stdio JSON-RPC 2.0"]:::agent --> B["FastMCP Server (mcp_server.py)<br/>10 Deterministic Audio & MIDI Tools"]:::bridge
-    B --> C["IAC Driver Virtual MIDI Bus & OSC Telemetry"]:::bridge
-    C --> D["FL Studio 2025 (48 kHz / 24-bit)<br/>Mixer Tracks · VST Automation · Piano Roll"]:::daw
+    A["MCP client<br/>stdio JSON-RPC"] --> B["mcp_server.py<br/>PathGuard + truth gate"]
+    B -- "SysEx F0 7D 'AG' op session request payload F7" --> C["Virtual MIDI port<br/>Antigravity MCP Out"]
+    C --> D["FL Studio: device_Antigravity_MCP.py<br/>FL API call + read-back"]
+    D -- "ACK JSON (0600) in ~/.antigravity_mcp/acks" --> B
+    D -- "telemetry.json (session-bound, fresh < 3 s)" --> B
 ```
+
+* `antigravity_protocol.py` — wire format (shared constants, checked against the FL script in CI).
+* `antigravity_bridge.py` — port lifecycle (reconnect, deterministic close), request ids, ACK wait + timeout, telemetry validation.
+* `antigravity_security.py` — PathGuard (separate read/write/exec roots, traversal/symlink/TOCTOU-safe, never overwrites), strict validators, private runtime dir.
+* `antigravity_truth.py` — canonical states, artifact verification, acoustic audit (clipping, true peak, LUFS, duration).
 
 ---
 
-## 🛠️ Herramientas Expuestas en el Servidor MCP
+## 🛠️ FL Studio control tools (verified by read-back)
 
-| Nombre de la Herramienta | Descripción | Parámetros |
-| :--- | :--- | :--- |
-| `fl_set_tempo` | Ajusta el tempo global en BPM | `bpm: float` |
-| `fl_set_mixer_volume` | Ajusta el volumen de un canal del mezclador (0-125) | `track_id: int, volume: float` (0.0 a 1.0) |
-| `fl_set_mixer_pan` | Ajusta la panorámica de un canal | `track_id: int, pan: float` (-1.0 a 1.0) |
-| `fl_mute_track` | Silencia/activa un canal del mezclador | `track_id: int, mute: bool` |
-| `fl_solo_track` | Pone en solo un canal del mezclador | `track_id: int, solo: bool` |
-| `fl_transport_control` | Control de transporte (`play`, `stop`, `record`, `loop`) | `action: str` |
-| `fl_setup_sidechain` | Configura el envío sidechain entre dos canales | `source_track: int, target_track: int` |
-| `fl_set_plugin_param` | Automatiza parámetros del plugin VST enfocado | `param_index: int, value: float` |
-| `fl_generate_groove_midi` | Genera archivo `.mid` con micro-swing y jitter humano | `bpm: float, length_bars: int, swing_ms: float` |
-| `fl_apply_no_lo_entiende_template` | Aplica la matriz de mezcla completa para "No Lo Entiende" | N/A |
+| Tool | What FL confirms |
+| :--- | :--- |
+| `fl_handshake` | FL version (`ui.getVersion`), API version (`general.getVersion`), script version |
+| `fl_read_daw_state` | tempo, transport, project title, changed flag, track/channel counts |
+| `fl_set_tempo` | `REC_Tempo` write, `mixer.getCurrentTempo` read-back (10–522 BPM, out of range is rejected) |
+| `fl_set_mixer_volume` | fader (`volume`, FL scale: 0.8 = 0 dB) or `volume_db` via FL's own curve |
+| `fl_set_mixer_pan` / `fl_set_mixer_stereo_separation` | value read back from the mixer |
+| `fl_mute_track` / `fl_solo_track` | `isTrackMuted` / `isTrackSolo` |
+| `fl_setup_sidechain` | full routing-matrix diff: exactly one route changed, no spurious routes |
+| `fl_select_mixer_track`, `fl_toggle_window`, `fl_marker_navigation`, `fl_channel_rack_control`, `fl_transport_control` | state read back after each action (undo = `undoUp`, redo = `undoDown`) |
+| `fl_get_live_telemetry` | accepted only if private, from this session and fresh |
+| `fl_run_self_test` | per-subsystem canonical states; `ALL_SYSTEMS_GO` only with verified evidence |
+
+The server exposes 100 tools in total; the rest are offline MIDI/audio
+generators. Their audio outputs are audited (clipping / true peak) by the
+self-test, which reports any failure instead of hiding it.
+
+---
+
+## 🔐 Security boundary
+
+| Variable | Effect |
+| :--- | :--- |
+| `ANTIGRAVITY_BOUNCES_DIR` | output root (default `~/Music/FL Studio Bounces`) |
+| `ANTIGRAVITY_READ_ROOTS` / `ANTIGRAVITY_WRITE_ROOTS` | extra allowed roots (`os.pathsep`-separated) |
+| `ANTIGRAVITY_ALLOW_SCRIPT_DEPLOY=1` | enables Piano Roll script deployment (privileged: runs inside FL; AST checks are not a sandbox) |
+| `ANTIGRAVITY_RUNTIME_DIR` | private ACK/telemetry dir (default `~/.antigravity_mcp`, must be 0700) |
+| `ANTIGRAVITY_MIDI_PORT` | open an existing port (e.g. loopMIDI on Windows) instead of a virtual one |
+| `ANTIGRAVITY_ACK_TIMEOUT` | seconds to wait for FL's ACK (default 2.0) |
+
+Tool outputs are never overwritten; relative paths resolve inside the bounces dir.
+
+---
+
+## ✅ Validation
+
+```bash
+ruff check . -q
+python3 -m pytest -q          # hermetic: simulated FL host, temp HOME, no repo writes
+python3 scripts/acceptance_gate_fl2026.py --scratch-track 100   # real FL Studio 2026 session
+```
+
+Unit tests use a simulated FL host (`tests/fl_sim.py`); they prove the logic,
+not the integration. Only the acceptance gate, run against a live FL Studio,
+produces `PASS_VERIFIED` evidence for the bridge.
 
 ---
 
 ## 🛡️ License & Security
 
-Released under the **MIT License** (see [`LICENSE`](./LICENSE)). All audio artifacts and MIDI templates obey the pre-human acoustic audit invariants defined in [`AGENTS.md`](./AGENTS.md), `SECURITY.md`, and `CONTRIBUTING.md`.
+Released under the **MIT License** (see [`LICENSE`](./LICENSE)). Generated audio
+must pass the pre-human acoustic audit defined in [`AGENTS.md`](./AGENTS.md).

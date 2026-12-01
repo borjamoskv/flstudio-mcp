@@ -418,6 +418,7 @@ def render(
     # WAVE is saved only after clipping/spectral telemetry has been computed.
     import soundfile as sf
 
+    # true-peak: exempt — captured plugin output is evidence and must stay bit-exact.
     sf.write(folder / f"{name}.wav", audio, SAMPLE_RATE, subtype="FLOAT")
     return audio
 
@@ -1133,6 +1134,7 @@ def run_suite(output_dir, *, plugins=True, applications=True):
                 path = input_dir / f"{name}.f32"
                 value.tofile(path)
                 write_json(input_dir / f"{name}.telemetry.json", audio_telemetry(value))
+                # true-peak: exempt — contract test signals; altering them would invalidate the measurement.
                 sf.write(input_dir / f"{name}.wav", value, SAMPLE_RATE, subtype="FLOAT")
                 inputs[name] = path
             for target in TARGETS:

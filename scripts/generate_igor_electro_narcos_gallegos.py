@@ -24,6 +24,14 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 import scipy.signal as signal
+try:
+    from audio_headroom import limit_audio
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_audio
+try:
+    from bounces_path import bounces_root
+except ImportError:  # imported as scripts.<module>
+    from scripts.bounces_path import bounces_root
 
 # ==============================================================================
 # CONFIGURACIÓN BÁSICA & PARÁMETROS TEMPORALES
@@ -38,7 +46,7 @@ TOTAL_DURATION = BAR_DUR * TOTAL_BARS     # ~118.15 seg (1:58 min)
 TOTAL_SAMPLES = int(SAMPLE_RATE * TOTAL_DURATION)
 
 # Rutas Centralizadas de Producción
-BOUNCES_DIR = Path.home() / "Music" / "FL Studio Bounces"
+BOUNCES_DIR = bounces_root()
 STEMS_DIR = BOUNCES_DIR / "IGOR_ELECTRO_STEMS"
 PROJECTS_DIR = BOUNCES_DIR / "Projects"
 VOCALS_DIR_V2 = Path("/tmp/igor_narcos_v2")
@@ -855,7 +863,7 @@ def export_stems_and_master(stems_dict):
         else:
             audio_stereo = audio_data
             
-        sf.write(str(stem_path), audio_stereo.T, SAMPLE_RATE, subtype='PCM_24')
+        sf.write(str(stem_path), limit_audio(audio_stereo.T), SAMPLE_RATE, subtype='PCM_24')
         gain = STEM_MIX_GAINS.get(stem_name, 1.0)
         peak = np.max(np.abs(audio_stereo))
         print(f"  [✓] Stem exportado: {stem_name}.wav (Peak: {peak:.2f} | Fader Gain: {gain:.2f})")
@@ -882,7 +890,7 @@ def export_stems_and_master(stems_dict):
     master_r = np.tanh(mix_r * makeup * 1.08) * 0.891
     
     master_stereo = np.vstack([master_l, master_r])
-    sf.write(str(MASTER_WAV), master_stereo.T, SAMPLE_RATE, subtype='PCM_24')
+    sf.write(str(MASTER_WAV), limit_audio(master_stereo.T), SAMPLE_RATE, subtype='PCM_24')
     print(f"  [✓] Master WAV guardado en: {MASTER_WAV}")
     
     subprocess.run([

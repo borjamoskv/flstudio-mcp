@@ -15,6 +15,14 @@ import logging
 from pathlib import Path
 from typing import Dict, Any, Optional
 import numpy as np
+try:
+    from audio_headroom import limit_pcm_bytes
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_pcm_bytes
+try:
+    from bounces_path import bounces_root
+except ImportError:  # imported as scripts.<module>
+    from scripts.bounces_path import bounces_root
 
 logger = logging.getLogger("FLStudio-VocalTract")
 
@@ -142,7 +150,7 @@ def synthesize_formant_vocal_tract(
         right_chan = (right_chan / peak) * 0.88
 
     # Centralized export
-    out_dir = Path.home() / "Music" / "FL Studio Bounces" / "Vocal_Tract"
+    out_dir = bounces_root() / "Vocal_Tract"
     out_dir.mkdir(parents=True, exist_ok=True)
     out_file = Path(output_wav).expanduser().resolve() if output_wav else out_dir / f"Vocal_Tract_Vowel_{vowel_key}_{int(duration_sec)}s_MIDI_{int(pitch_midi)}.wav"
 
@@ -153,7 +161,7 @@ def synthesize_formant_vocal_tract(
         wf.setnchannels(2)
         wf.setsampwidth(2)
         wf.setframerate(sr)
-        wf.writeframes(int16_out.tobytes())
+        wf.writeframes(limit_pcm_bytes(int16_out.tobytes(), wf))
 
     return {
         "status": "SUCCESS",

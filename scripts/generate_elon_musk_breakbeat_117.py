@@ -25,6 +25,10 @@ import soundfile as sf
 from scipy import signal
 from pathlib import Path
 import pyloudnorm as pln
+try:
+    from audio_headroom import limit_audio
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_audio
 
 WORKSPACE_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(WORKSPACE_DIR))
@@ -574,11 +578,11 @@ def main():
     print("💾 Guardando 6 Stems WAV multitrack en:", STEMS_DIR)
     for stem_name, stem_data in stems.items():
         out_path = STEMS_DIR / stem_name
-        sf.write(str(out_path), stem_data, SR, subtype="PCM_24")
+        sf.write(str(out_path), limit_audio(stem_data), SR, subtype="PCM_24")
 
     # Master render
     master = mix_and_master(stems)
-    sf.write(str(MASTER_WAV), master, SR, subtype="PCM_24")
+    sf.write(str(MASTER_WAV), limit_audio(master), SR, subtype="PCM_24")
     print(f"📀 Master WAV generado: {MASTER_WAV}")
 
     # Generate MP3

@@ -30,6 +30,10 @@ import numpy as np
 import soundfile as sf
 from pathlib import Path
 import scipy.signal as signal
+try:
+    from audio_headroom import limit_audio
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_audio
 
 # Configuración básica de audio
 SAMPLE_RATE = 44100
@@ -831,7 +835,7 @@ def render_dark_cyber_flamenco_afx():
     master_path = bounces_dir / "Dark_Cyber_Flamenco_AFX_Apex_720.wav"
     print(f"[*] Escribiendo Master Stereo en: {master_path}")
     stereo_master = np.vstack((master_l, master_r)).T
-    sf.write(str(master_path), stereo_master, SAMPLE_RATE, subtype='PCM_24')
+    sf.write(str(master_path), limit_audio(stereo_master), SAMPLE_RATE, subtype='PCM_24')
 
     # Diccionario de stems a exportar
     stems_export = {
@@ -854,7 +858,7 @@ def render_dark_cyber_flamenco_afx():
         peak_s = np.max(np.abs(data))
         if peak_s > 0.95:
             data = data * (0.891 / peak_s)
-        sf.write(str(fpath), data, SAMPLE_RATE, subtype='PCM_24')
+        sf.write(str(fpath), limit_audio(data), SAMPLE_RATE, subtype='PCM_24')
         print(f"    ✓ {fname} ({data.shape[0]} samples)")
 
     # ─────────────────────────────────────────────────────────────────

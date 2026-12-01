@@ -24,6 +24,10 @@ Binary Specification:
 import struct
 from pathlib import Path
 from typing import List, Dict, Any, Optional
+try:
+    from bounces_path import bounces_root
+except ImportError:  # imported as scripts.<module>
+    from scripts.bounces_path import bounces_root
 
 PPQ_DEFAULT = 96  # Standard FL Studio Score PPQ
 
@@ -162,7 +166,7 @@ class FLScoreBuilder:
 def generate_dark_cyber_flamenco_fsc(output_path: Optional[str] = None, root_pitch: int = 50) -> Dict[str, Any]:
     """Generates a Dark Cyber-Flamenco compás score in native .fsc format."""
     if output_path is None:
-        bounces = Path.home() / "Music" / "FL Studio Bounces" / "Scores"
+        bounces = bounces_root() / "Scores"
         output_path = str(bounces / "Dark_Cyber_Flamenco_Score.fsc")
     builder = FLScoreBuilder(ppq=96)
     builder.add_flamenco_compas(root_pitch=root_pitch, bars=4)

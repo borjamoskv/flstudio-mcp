@@ -17,6 +17,14 @@ import logging
 from pathlib import Path
 from typing import Dict, Any, Tuple, Optional
 import numpy as np
+try:
+    from audio_headroom import limit_pcm_bytes
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_pcm_bytes
+try:
+    from bounces_path import bounces_root
+except ImportError:  # imported as scripts.<module>
+    from scripts.bounces_path import bounces_root
 
 logger = logging.getLogger("FLStudio-Ambisonics")
 
@@ -129,7 +137,7 @@ def encode_to_ambisonics_bformat(
 
     # Target path setup
     if not output_wav:
-        out_dir = Path.home() / "Music" / "FL Studio Bounces" / "Ambisonics"
+        out_dir = bounces_root() / "Ambisonics"
         out_dir.mkdir(parents=True, exist_ok=True)
         stem_name = in_path.stem
         output_file = out_dir / f"{stem_name}_Ambisonics_BFormat_ACN.wav"
@@ -143,7 +151,7 @@ def encode_to_ambisonics_bformat(
         wf.setnchannels(4)
         wf.setsampwidth(2)
         wf.setframerate(sample_rate)
-        wf.writeframes(int16_data.tobytes())
+        wf.writeframes(limit_pcm_bytes(int16_data.tobytes(), wf))
 
     return {
         "status": "SUCCESS",
@@ -165,7 +173,7 @@ def encode_to_ambisonics_bformat(
 
 
 if __name__ == "__main__":
-    test_in = Path.home() / "Music/FL Studio Bounces/Dark_Cyber_Flamenco_Audio_Preview_16Bars.wav"
+    test_in = bounces_root() / "Dark_Cyber_Flamenco_Audio_Preview_16Bars.wav"
     if test_in.exists():
         res = encode_to_ambisonics_bformat(str(test_in), azimuth_deg=45.0, elevation_deg=15.0)
         print("Ambisonics B-Format Encoder output:", res)

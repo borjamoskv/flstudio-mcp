@@ -14,6 +14,10 @@ import numpy as np
 import soundfile as sf
 from scipy import signal
 import pyloudnorm as pln
+try:
+    from audio_headroom import limit_audio
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_audio
 
 INPUT_PATH = '/Users/borjafernandezangulo/99_CUARENTENA_TERMICA/25_BOCETOS/audio/01_borja_moskv_releases/reworks_and_edits/Borja Moskv - Bicho Raro.wav'
 OUTPUT_PATH = '/Users/borjafernandezangulo/99_CUARENTENA_TERMICA/25_BOCETOS/audio/01_borja_moskv_releases/reworks_and_edits/Borja Moskv - Bicho Raro (WET BICEP EDIT).wav'
@@ -166,7 +170,7 @@ def main():
     print(f"Pico Máximo Final       : {final_peak:.2f} dBFS")
     print("==========================================")
 
-    sf.write(OUTPUT_PATH, mix, sr, subtype='PCM_24')
+    sf.write(OUTPUT_PATH, limit_audio(mix), sr, subtype='PCM_24')
     print(f"Master húmedo guardado en:\n{OUTPUT_PATH}")
 
 if __name__ == '__main__':

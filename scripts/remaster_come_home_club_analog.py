@@ -25,12 +25,20 @@ from scipy import signal
 import soundfile as sf
 import pyloudnorm as pln
 import librosa
+try:
+    from audio_headroom import limit_audio
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_audio
+try:
+    from bounces_path import bounces_root
+except ImportError:  # imported as scripts.<module>
+    from scripts.bounces_path import bounces_root
 
 # Workspace configuration
 WORKSPACE_DIR = Path(__file__).resolve().parent.parent
 if str(WORKSPACE_DIR) not in sys.path:
     sys.path.insert(0, str(WORKSPACE_DIR))
-BOUNCES_DIR = Path.home() / "Music" / "FL Studio Bounces"
+BOUNCES_DIR = bounces_root()
 STEMS_DIR = BOUNCES_DIR / "Stems" / "Come_Home_Club_Remaster"
 
 INPUT_WAV = Path("/Users/borjafernandezangulo/Downloads/Borja Moskv - Come home for the trumpets (Remix).wav")
@@ -544,14 +552,14 @@ def run_pipeline():
     
     # Guardar stems individuales para el proyecto FL Studio
     print("\nGuardando Stems discretos en:", STEMS_DIR)
-    sf.write(str(STEMS_DIR / "01_Drums_Analog_Punch.wav"), drums_reverb, sr, subtype='PCM_24')
-    sf.write(str(STEMS_DIR / "02_Melodic_Trumpets_Sidechained.wav"), sidechained_harmonic, sr, subtype='PCM_24')
-    sf.write(str(STEMS_DIR / "03_Club_Maceo_Kick.wav"), kick_track, sr, subtype='PCM_24')
-    sf.write(str(STEMS_DIR / "04_Subbass_Crescendo.wav"), sub_track, sr, subtype='PCM_24')
-    sf.write(str(STEMS_DIR / "05_Full_Master_Audio.wav"), final_master, sr, subtype='PCM_24')
+    sf.write(str(STEMS_DIR / "01_Drums_Analog_Punch.wav"), limit_audio(drums_reverb), sr, subtype='PCM_24')
+    sf.write(str(STEMS_DIR / "02_Melodic_Trumpets_Sidechained.wav"), limit_audio(sidechained_harmonic), sr, subtype='PCM_24')
+    sf.write(str(STEMS_DIR / "03_Club_Maceo_Kick.wav"), limit_audio(kick_track), sr, subtype='PCM_24')
+    sf.write(str(STEMS_DIR / "04_Subbass_Crescendo.wav"), limit_audio(sub_track), sr, subtype='PCM_24')
+    sf.write(str(STEMS_DIR / "05_Full_Master_Audio.wav"), limit_audio(final_master), sr, subtype='PCM_24')
     
     # Guardar master final
-    sf.write(str(OUTPUT_WAV), final_master, sr, subtype='PCM_24')
+    sf.write(str(OUTPUT_WAV), limit_audio(final_master), sr, subtype='PCM_24')
     print(f"\n Master Club WAV entregado en:\n{OUTPUT_WAV}")
     
     # Compilar .flp

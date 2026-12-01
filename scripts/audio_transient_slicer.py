@@ -20,13 +20,21 @@ import json
 import sys
 from pathlib import Path
 from typing import List, Dict, Any, Tuple, Optional
+try:
+    from audio_headroom import limit_pcm_bytes
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_pcm_bytes
+try:
+    from bounces_path import bounces_root
+except ImportError:  # imported as scripts.<module>
+    from scripts.bounces_path import bounces_root
 
 # Ensure workspace is in sys.path
 WORKSPACE_DIR = Path(__file__).resolve().parent.parent
 if str(WORKSPACE_DIR) not in sys.path:
     sys.path.insert(0, str(WORKSPACE_DIR))
 
-MUSIC_BOUNCES_DIR = Path.home() / "Music" / "FL Studio Bounces"
+MUSIC_BOUNCES_DIR = bounces_root()
 
 
 def read_wav_samples(wav_path: Path) -> Tuple[List[float], int, int]:
@@ -178,7 +186,7 @@ def write_slice_wav(
         wf.setnchannels(n_channels)
         wf.setsampwidth(sampwidth)
         wf.setframerate(framerate)
-        wf.writeframes(slice_bytes)
+        wf.writeframes(limit_pcm_bytes(slice_bytes, wf))
 
 
 def export_slice_trigger_midi(

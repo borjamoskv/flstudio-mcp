@@ -122,7 +122,7 @@ def generate_mixer_matrix_json() -> str:
 
 def launch_fl_studio_multi_track():
     master_separate_mid = os.path.join(STEMS_DIR, "00_MASTER_SEPARATE_CHANNELS_ALL_INSTRUMENTS.mid")
-    subprocess.run(f'open -a "FL Studio 2025" "{master_separate_mid}"', shell=True)
+    subprocess.run(["open", "-a", "FL Studio 2025", master_separate_mid], check=False)
     print(f"🚀 Launched FL Studio 2025 with Multi-Channel Separate MIDI: {master_separate_mid}")
 
 if __name__ == "__main__":

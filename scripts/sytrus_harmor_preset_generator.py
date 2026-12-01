@@ -23,8 +23,12 @@ import shutil
 import struct
 from pathlib import Path
 from typing import Dict, Any, List
+try:
+    from bounces_path import bounces_root
+except ImportError:  # imported as scripts.<module>
+    from scripts.bounces_path import bounces_root
 
-MUSIC_BOUNCES_DIR = Path.home() / "Music" / "FL Studio Bounces"
+MUSIC_BOUNCES_DIR = bounces_root()
 FL_USER_DIR = Path.home() / "Documents" / "Image-Line" / "FL Studio"
 TUNING_DIR = FL_USER_DIR / "Settings" / "Tuning"
 SYTRUS_PRESETS_DIR = FL_USER_DIR / "Presets" / "Plugin presets" / "Generators" / "Sytrus"

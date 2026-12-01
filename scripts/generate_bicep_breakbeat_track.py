@@ -22,6 +22,14 @@ import soundfile as sf
 from scipy import signal
 from pathlib import Path
 import pyloudnorm as pln
+try:
+    from audio_headroom import limit_audio
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_audio
+try:
+    from bounces_path import bounces_root
+except ImportError:  # imported as scripts.<module>
+    from scripts.bounces_path import bounces_root
 
 WORKSPACE_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(WORKSPACE_DIR))
@@ -38,7 +46,7 @@ BAR_DUR = BEAT_DUR * BEATS_PER_BAR  # 1.875s
 TOTAL_DUR = BAR_DUR * BARS  # 180.0s (3m 00s)
 TOTAL_SAMPLES = int(TOTAL_DUR * SR)
 
-MUSIC_BOUNCES_DIR = Path.home() / "Music" / "FL Studio Bounces"
+MUSIC_BOUNCES_DIR = bounces_root()
 STEMS_DIR = MUSIC_BOUNCES_DIR / "Stems" / "Bicep_Breakbeat_Borja_Sample"
 PROJECTS_DIR = MUSIC_BOUNCES_DIR / "Projects"
 SLICES_DIR = WORKSPACE_DIR / "samples" / "recorded" / "user_recording_48k24b_slices"
@@ -726,11 +734,11 @@ def main():
     print("💾 Guardando 7 Stems WAV limpios en:", STEMS_DIR)
     for stem_name, stem_data in stems.items():
         out_path = STEMS_DIR / stem_name
-        sf.write(str(out_path), stem_data, SR, subtype="PCM_24")
+        sf.write(str(out_path), limit_audio(stem_data), SR, subtype="PCM_24")
 
     # Master render
     master = mix_and_master(stems)
-    sf.write(str(MASTER_WAV), master, SR, subtype="PCM_24")
+    sf.write(str(MASTER_WAV), limit_audio(master), SR, subtype="PCM_24")
     print(f"📀 Master WAV generado: {MASTER_WAV}")
 
     # Generate MP3

@@ -21,6 +21,14 @@ from pathlib import Path
 from typing import Dict, Any, Optional, Tuple
 import numpy as np
 from scipy import signal
+try:
+    from audio_headroom import limit_pcm_bytes, limit_true_peak
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_pcm_bytes, limit_true_peak
+try:
+    from bounces_path import bounces_root
+except ImportError:  # imported as scripts.<module>
+    from scripts.bounces_path import bounces_root
 
 logger = logging.getLogger("FLStudio-BRIR")
 
@@ -162,7 +170,7 @@ def simulate_binaural_room_acoustics(
     and convolves dry audio with the synthesized stereo BRIR.
     """
     if not input_wav:
-        bounces_dir = Path.home() / "Music" / "FL Studio Bounces"
+        bounces_dir = bounces_root()
         default_wav = bounces_dir / "Dark_Cyber_Flamenco_Audio_Preview_16Bars.wav"
         if not default_wav.exists():
             from scripts.fl_headless_audio_synthesizer import render_headless_dark_cyber_flamenco
@@ -187,18 +195,18 @@ def simulate_binaural_room_acoustics(
     )
 
     # Save BRIR stereo impulse response file
-    out_dir = Path.home() / "Music" / "FL Studio Bounces" / "BRIR_Acoustics"
+    out_dir = bounces_root() / "BRIR_Acoustics"
     out_dir.mkdir(parents=True, exist_ok=True)
 
     brir_file = out_dir / f"BRIR_Shoebox_{room_dims[0]}x{room_dims[1]}x{room_dims[2]}m_{total_images}Rays.wav"
     stereo_ir = np.stack([ir_L, ir_R], axis=1)
-    int16_ir = (np.clip(stereo_ir * 32767.0, -32768, 32767)).astype(np.int16)
+    int16_ir = (np.clip(limit_true_peak(stereo_ir) * 32767.0, -32768, 32767)).astype(np.int16)
 
     with wave.open(str(brir_file), "wb") as wf:
         wf.setnchannels(2)
         wf.setsampwidth(2)
         wf.setframerate(sr)
-        wf.writeframes(int16_ir.tobytes())
+        wf.writeframes(limit_pcm_bytes(int16_ir.tobytes(), wf))
 
     # Fast FFT convolution with dry audio
     wet_L = signal.fftconvolve(audio, ir_L, mode="full")[:len(audio)]
@@ -228,7 +236,7 @@ def simulate_binaural_room_acoustics(
         wf.setnchannels(2)
         wf.setsampwidth(2)
         wf.setframerate(sr)
-        wf.writeframes(int16_out.tobytes())
+        wf.writeframes(limit_pcm_bytes(int16_out.tobytes(), wf))
 
     return {
         "status": "SUCCESS",

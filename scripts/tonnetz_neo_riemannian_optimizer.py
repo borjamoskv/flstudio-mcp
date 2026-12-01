@@ -21,6 +21,10 @@ import logging
 from pathlib import Path
 from typing import Dict, Any, List, Tuple, Optional
 import itertools
+try:
+    from bounces_path import bounces_root
+except ImportError:  # imported as scripts.<module>
+    from scripts.bounces_path import bounces_root
 
 logger = logging.getLogger("FLStudio-Tonnetz")
 
@@ -231,7 +235,7 @@ def optimize_neo_riemannian_progression(
             )
 
     # Centralized export
-    out_dir = Path.home() / "Music" / "FL Studio Bounces" / "Tonnetz_Harmonies"
+    out_dir = bounces_root() / "Tonnetz_Harmonies"
     out_dir.mkdir(parents=True, exist_ok=True)
 
     if not output_fsc:

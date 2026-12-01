@@ -25,6 +25,10 @@ import json
 import argparse
 from pathlib import Path
 from typing import Dict, List, Any, Tuple, Optional
+try:
+    from bounces_path import bounces_root
+except ImportError:  # imported as scripts.<module>
+    from scripts.bounces_path import bounces_root
 
 try:
     import numpy as np
@@ -37,7 +41,7 @@ WORKSPACE_DIR = Path(__file__).resolve().parent.parent
 if str(WORKSPACE_DIR) not in sys.path:
     sys.path.insert(0, str(WORKSPACE_DIR))
 
-MUSIC_BOUNCES_DIR = Path.home() / "Music" / "FL Studio Bounces"
+MUSIC_BOUNCES_DIR = bounces_root()
 
 # 24 Bark Critical Band Center Frequencies (Hz) and Bandwidths (Hz)
 BARK_BANDS = [

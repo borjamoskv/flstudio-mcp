@@ -19,6 +19,14 @@ from pathlib import Path
 from typing import Dict, Any, Tuple, Optional
 import numpy as np
 from scipy import signal
+try:
+    from audio_headroom import limit_pcm_bytes
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_pcm_bytes
+try:
+    from bounces_path import bounces_root
+except ImportError:  # imported as scripts.<module>
+    from scripts.bounces_path import bounces_root
 
 logger = logging.getLogger("FLStudio-GranularCloud")
 
@@ -170,7 +178,7 @@ def synthesize_granular_cloud(
 
     # Target file
     if not output_wav:
-        out_dir = Path.home() / "Music" / "FL Studio Bounces" / "Granular"
+        out_dir = bounces_root() / "Granular"
         out_dir.mkdir(parents=True, exist_ok=True)
         stem_name = in_path.stem
         output_file = out_dir / f"{stem_name}_Granular_Cloud_{int(output_duration_sec)}s.wav"
@@ -183,7 +191,7 @@ def synthesize_granular_cloud(
         wf.setnchannels(2)
         wf.setsampwidth(2)
         wf.setframerate(sample_rate)
-        wf.writeframes(int16_stereo.tobytes())
+        wf.writeframes(limit_pcm_bytes(int16_stereo.tobytes(), wf))
 
     return {
         "status": "SUCCESS",
@@ -202,7 +210,7 @@ def synthesize_granular_cloud(
 
 
 if __name__ == "__main__":
-    test_in = Path.home() / "Music/FL Studio Bounces/Dark_Cyber_Flamenco_Audio_Preview_16Bars.wav"
+    test_in = bounces_root() / "Dark_Cyber_Flamenco_Audio_Preview_16Bars.wav"
     if test_in.exists():
         res = synthesize_granular_cloud(str(test_in), output_duration_sec=4.0)
         print("Granular Cloud output:", res)

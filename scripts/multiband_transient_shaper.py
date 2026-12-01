@@ -21,6 +21,14 @@ from pathlib import Path
 from typing import Dict, Any, Optional, Tuple
 import numpy as np
 from scipy import signal
+try:
+    from audio_headroom import limit_pcm_bytes
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_pcm_bytes
+try:
+    from bounces_path import bounces_root
+except ImportError:  # imported as scripts.<module>
+    from scripts.bounces_path import bounces_root
 
 logger = logging.getLogger("FLStudio-TransientShaper")
 
@@ -143,7 +151,7 @@ def shape_multiband_transients(
     - high: > 3000 Hz (e.g. hi-hat crack vs cymbal wash)
     """
     if not input_wav:
-        bounces_dir = Path.home() / "Music" / "FL Studio Bounces"
+        bounces_dir = bounces_root()
         default_wav = bounces_dir / "Dark_Cyber_Flamenco_Audio_Preview_16Bars.wav"
         if not default_wav.exists():
             from scripts.fl_headless_audio_synthesizer import render_headless_dark_cyber_flamenco
@@ -187,7 +195,7 @@ def shape_multiband_transients(
         recombined = (recombined / peak) * 0.95
 
     # Export to centralized vault
-    out_dir = Path.home() / "Music" / "FL Studio Bounces" / "Transient_Shaper"
+    out_dir = bounces_root() / "Transient_Shaper"
     out_dir.mkdir(parents=True, exist_ok=True)
 
     if not output_wav:
@@ -201,7 +209,7 @@ def shape_multiband_transients(
         wf.setnchannels(1)
         wf.setsampwidth(2)
         wf.setframerate(sr)
-        wf.writeframes(int16_audio.tobytes())
+        wf.writeframes(limit_pcm_bytes(int16_audio.tobytes(), wf))
 
     return {
         "status": "SUCCESS",

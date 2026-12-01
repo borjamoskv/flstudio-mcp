@@ -12,6 +12,10 @@ import logging
 from pathlib import Path
 import numpy as np
 import scipy.io.wavfile as wav
+try:
+    from audio_headroom import shared_headroom_gain
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import shared_headroom_gain
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("IsolatedDemucsOrchestrator")
@@ -81,6 +85,7 @@ def orchestrate_demucs(input_wav: str, final_out_dir: str, chunk_s: float = 75.0
     fade_in = np.sin(0.5 * np.pi * np.linspace(0.0, 1.0, overlap_samples, dtype=np.float32)) ** 2
     fade_out = np.cos(0.5 * np.pi * np.linspace(0.0, 1.0, overlap_samples, dtype=np.float32)) ** 2
 
+    finals = {}
     for s in sources:
         logger.info(f"Stitching source '{s}' across all {len(intervals)} chunks...")
         stem_accum = np.zeros((total_samples, 2), dtype=np.float32)
@@ -107,12 +112,15 @@ def orchestrate_demucs(input_wav: str, final_out_dir: str, chunk_s: float = 75.0
         # Normalize by weights
         weight_accum = np.maximum(weight_accum, 1e-6)
         stem_final = stem_accum / weight_accum[:, None]
-        stem_final = np.clip(stem_final, -1.0, 1.0)
-        stem_i16 = (stem_final * 32767.0).astype(np.int16)
+        finals[s] = np.clip(stem_final, -1.0, 1.0)
 
+    gain = shared_headroom_gain(finals.values())  # one gain: stems keep summing to the mix
+    for s, stem_final in finals.items():
+        stem_i16 = (stem_final * gain * 32767.0).astype(np.int16)
         final_file = final_out / f"{s}.wav"
+        # true-peak: shared gain — limited above with shared_headroom_gain.
         wav.write(str(final_file), sr, stem_i16)
-        logger.info(f"Saved final stem: {final_file}")
+        logger.info(f"Saved final stem: {final_file} (shared headroom gain {gain:.4f})")
 
     logger.info(f"Complete separation pipeline successfully concluded in {time.time() - t0:.2f}s!")
 

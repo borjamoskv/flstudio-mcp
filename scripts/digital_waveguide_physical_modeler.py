@@ -19,6 +19,14 @@ import logging
 from pathlib import Path
 from typing import Dict, Any, Optional
 import numpy as np
+try:
+    from audio_headroom import limit_pcm_bytes
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_pcm_bytes
+try:
+    from bounces_path import bounces_root
+except ImportError:  # imported as scripts.<module>
+    from scripts.bounces_path import bounces_root
 
 logger = logging.getLogger("FLStudio-Waveguide")
 
@@ -174,7 +182,7 @@ def synthesize_waveguide_flute(
     output_signal = np.tanh(output_signal)
 
     # Centralized destination
-    out_dir = Path.home() / "Music" / "FL Studio Bounces" / "Physical_Modeling"
+    out_dir = bounces_root() / "Physical_Modeling"
     out_dir.mkdir(parents=True, exist_ok=True)
 
     if not output_wav:
@@ -188,7 +196,7 @@ def synthesize_waveguide_flute(
         wf.setnchannels(1)
         wf.setsampwidth(2)
         wf.setframerate(sr)
-        wf.writeframes(int16_audio.tobytes())
+        wf.writeframes(limit_pcm_bytes(int16_audio.tobytes(), wf))
 
     return {
         "status": "SUCCESS",

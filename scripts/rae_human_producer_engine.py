@@ -25,6 +25,7 @@ sintetice y mezcle música indistinguible de un productor e intérprete humano:
 
 import json
 import math
+import os
 import sys
 import wave
 from pathlib import Path
@@ -32,6 +33,14 @@ from typing import Any, Dict, List, Optional
 
 import numpy as np
 from scipy import signal
+try:
+    from audio_headroom import limit_pcm_bytes
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_pcm_bytes
+try:
+    from bounces_path import bounces_root
+except ImportError:  # imported as scripts.<module>
+    from scripts.bounces_path import bounces_root
 
 WORKSPACE_DIR = Path(__file__).resolve().parent.parent
 if str(WORKSPACE_DIR) not in sys.path:
@@ -45,8 +54,11 @@ from scripts.mastering_reverse_engine_fl import (  # noqa: E402
     compute_true_peak_dbtp,
 )
 
-BOUNCES_DIR = Path.home() / "Music/FL Studio Bounces/RAE_Human_Engine"
-DOC_GUIDE_PATH = WORKSPACE_DIR / "docs/fl_studio_rae_human_production_protocol.md"
+# All generated output lives under the bounces dir (never inside the repo).
+BOUNCES_DIR = Path(
+    os.environ.get("ANTIGRAVITY_BOUNCES_DIR") or (bounces_root())
+).expanduser() / "RAE_Human_Engine"
+DOC_GUIDE_PATH = BOUNCES_DIR / "docs/fl_studio_rae_human_production_protocol.md"
 
 
 # -----------------------------------------------------------------------------
@@ -402,7 +414,7 @@ def synthesize_human_kick_and_coupled_sidechain(
             wf.setnchannels(2)
             wf.setsampwidth(2)
             wf.setframerate(sample_rate)
-            wf.writeframes(pcm16.tobytes())
+            wf.writeframes(limit_pcm_bytes(pcm16.tobytes(), wf))
 
     _write_stereo_wav(kick_wav_path, kick_clean * 0.90, kick_clean * 0.90)
     _write_stereo_wav(mix_wav_path, mix_L, mix_R)
@@ -821,7 +833,7 @@ def synthesize_complex_arrangement_and_long_buildup(
         wf.setnchannels(2)
         wf.setsampwidth(2)
         wf.setframerate(sample_rate)
-        wf.writeframes(pcm16.tobytes())
+        wf.writeframes(limit_pcm_bytes(pcm16.tobytes(), wf))
 
     rubin = compute_rubin_metrics(mix_L, mix_R)
     lufs = compute_integrated_lufs(stereo_out, sample_rate)
@@ -1272,7 +1284,7 @@ def synthesize_full_human_producer_masterpiece(
         wf.setnchannels(2)
         wf.setsampwidth(2)
         wf.setframerate(sample_rate)
-        wf.writeframes(pcm16.tobytes())
+        wf.writeframes(limit_pcm_bytes(pcm16.tobytes(), wf))
 
     rubin = compute_rubin_metrics(mix_L, mix_R)
     lufs = compute_integrated_lufs(stereo, sample_rate)
@@ -1527,7 +1539,7 @@ def synthesize_deep_studio_human_laws_8_to_14(
         wf.setnchannels(2)
         wf.setsampwidth(2)
         wf.setframerate(sample_rate)
-        wf.writeframes(pcm16.tobytes())
+        wf.writeframes(limit_pcm_bytes(pcm16.tobytes(), wf))
 
     rubin = compute_rubin_metrics(mix_L, mix_R)
     lufs = compute_integrated_lufs(stereo, sample_rate)
@@ -1598,7 +1610,7 @@ def synthesize_andras_lindstrom_128step_balearic_opening(
     from scripts.fl_flp_project_builder import FLPProjectBuilder
 
     BOUNCES_DIR.mkdir(parents=True, exist_ok=True)
-    local_track_dir = WORKSPACE_DIR / "samples" / "Borja_Moskv_Yolando_Moon"
+    local_track_dir = BOUNCES_DIR / "Borja_Moskv_Yolando_Moon"
     local_track_dir.mkdir(parents=True, exist_ok=True)
 
     bars = 16  # 2 ciclos completos de 128 pasos = 256 pasos (~31.48s @ 122 BPM)
@@ -1950,7 +1962,7 @@ def synthesize_andras_lindstrom_128step_balearic_opening(
             w_out.setnchannels(2)
             w_out.setsampwidth(3)
             w_out.setframerate(sample_rate)
-            w_out.writeframes(b24.tobytes())
+            w_out.writeframes(limit_pcm_bytes(b24.tobytes(), w_out))
         return str(path_out)
 
     # Exportar los 5 Stems individuales mezclados a 24-bit / 48 kHz

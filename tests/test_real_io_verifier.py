@@ -308,8 +308,10 @@ def test_cli_missing_bundle_fails_and_help_is_available(tmp_path, capsys):
     assert help_exit.value.code == 0
 
 
-def test_mcp_existing_directory_blocks_without_overwrite(tmp_path):
+def test_mcp_existing_directory_blocks_without_overwrite(tmp_path, monkeypatch):
     import mcp_server
+
+    monkeypatch.setenv("ANTIGRAVITY_WRITE_ROOTS", str(tmp_path.parent))  # inside an allowed root
 
     marker = tmp_path / "preserve.txt"
     marker.write_text("original")
@@ -317,6 +319,15 @@ def test_mcp_existing_directory_blocks_without_overwrite(tmp_path):
     assert result["status"] == "BLOCKED"
     assert result["requested_cases_passed"] is False
     assert marker.read_text() == "original"
+
+
+def test_mcp_evidence_dir_outside_write_roots_is_blocked(tmp_path):
+    import mcp_server
+
+    result = mcp_server.fl_verify_installed_io(str(tmp_path / "new_evidence"))
+    assert result["status"] == "BLOCKED"
+    assert result["security_boundary"] is True
+    assert not (tmp_path / "new_evidence").exists()
 
 
 @pytest.mark.skipif(

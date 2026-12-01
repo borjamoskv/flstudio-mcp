@@ -6,12 +6,21 @@ and an orchestration manifest into ~/Music/FL Studio Bounces/Stems/Dark_Cyber_Fl
 """
 
 import math
-import struct
+
+import numpy as np
 import wave
 import json
 import time
 from pathlib import Path
 from typing import Dict, Any, List
+try:
+    from audio_headroom import limit_pcm_bytes, limit_true_peak
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_pcm_bytes, limit_true_peak
+try:
+    from bounces_path import bounces_root
+except ImportError:  # imported as scripts.<module>
+    from scripts.bounces_path import bounces_root
 
 SAMPLE_RATE = 44100
 BPM = 112.0
@@ -36,17 +45,15 @@ def write_stereo_wav(file_path: Path, left_buf: List[float], right_buf: List[flo
     else:
         gain = 1.0
 
-    raw = bytearray()
-    for i in range(n_samples):
-        l = math.tanh(left_buf[i] * gain)  # noqa: E741
-        r = math.tanh(right_buf[i] * gain)
-        raw.extend(struct.pack('<hh', int(l * 32767.0), int(r * 32767.0)))
+    shaped = np.tanh(np.column_stack((left_buf, right_buf)) * gain)
+    shaped = limit_true_peak(shaped)  # tanh + sample-peak target can still overshoot 0 dBTP
+    raw = np.clip(np.round(shaped * 32767.0), -32768, 32767).astype("<i2").tobytes()
 
     with wave.open(str(file_path), 'wb') as wf:
         wf.setnchannels(2)
         wf.setsampwidth(2)
         wf.setframerate(SAMPLE_RATE)
-        wf.writeframes(raw)
+        wf.writeframes(limit_pcm_bytes(raw, wf))
 
 
 def render_multitrack_stems(output_dir: Path) -> Dict[str, Any]:
@@ -194,6 +201,6 @@ def render_multitrack_stems(output_dir: Path) -> Dict[str, Any]:
 
 
 if __name__ == "__main__":
-    out = Path.home() / "Music/FL Studio Bounces/Stems/Dark_Cyber_Flamenco_Stems_16Bars"
+    out = bounces_root() / "Stems/Dark_Cyber_Flamenco_Stems_16Bars"
     res = render_multitrack_stems(out)
     print(f"✅ Exported Multitrack Stems ({res['total_stems']} stems) in {res['elapsed_render_sec']}s -> {out}")

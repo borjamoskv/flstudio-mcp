@@ -83,7 +83,7 @@ def inject_and_play():
     generate_full_project_midi(midi_path)
     
     # 1. Open in FL Studio 2025
-    subprocess.run(f'open -a "FL Studio 2025" "{midi_path}"', shell=True)
+    subprocess.run(["open", "-a", "FL Studio 2025", midi_path], check=False)
     time.sleep(1.2)
 
     # 2. Confirm import dialog & click play via pyautogui

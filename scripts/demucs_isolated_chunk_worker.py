@@ -49,6 +49,7 @@ def run_worker(input_wav: str, chunk_idx: int, start_s: float, end_s: float, out
     for idx, s in enumerate(sources):
         stem_audio = np.clip(out_np[idx].T, -1.0, 1.0)
         stem_i16 = (stem_audio * 32767.0).astype(np.int16)
+        # true-peak: exempt — intermediate chunk; demucs_isolated_orchestrator limits the stitched stems.
         wav.write(str(out_path / f"{s}.wav"), sr, stem_i16)
 
     print(f"SUCCESS: chunk_{chunk_idx:02d} ({start_s:.1f}s - {end_s:.1f}s) written to {out_path}")

@@ -1,0 +1,49 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "flstudio-mcp"
+version = "22.0.0"
+description = "FastMCP server bridging FL Studio over a verified SysEx/ACK protocol"
+requires-python = ">=3.10"
+license = { file = "LICENSE" }
+dependencies = [
+    "mcp>=1.2,<2",          # mcp 2.x renamed FastMCP -> MCPServer
+    "mido>=1.3,<2",
+    "numpy>=1.26,<3",
+    "scipy>=1.11,<2",
+    "soundfile>=0.12,<1",
+]
+
+[project.optional-dependencies]
+midi = ["python-rtmidi>=1.5,<2"]   # needed for a real (virtual) MIDI port
+audio = ["pyloudnorm>=0.1.1,<1"]   # integrated LUFS in the audio audit
+dev = [
+    "pytest>=8,<9",
+    "ruff==0.16.9",
+    "fl-studio-api-stubs==37.0.1",  # FL API conformance test
+    "pyloudnorm>=0.1.1,<1",
+]
+
+[tool.setuptools]
+py-modules = ["mcp_server", "antigravity_bridge", "antigravity_protocol", "antigravity_security", "antigravity_truth"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-p no:cacheprovider"
+
+[tool.ruff]
+target-version = "py310"
+line-length = 120
+extend-exclude = [
+    "remotion-video",   # separate video project (structural split pending, see PR)
+    "ucvh_pipeline",
+]
+
+[tool.ruff.lint]
+# Fail-closed gate: syntax/undefined names + shell/exec/eval injection sinks.
+select = ["E4", "E7", "E9", "F", "S102", "S307", "S602", "S604", "S605"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S"]

@@ -18,6 +18,14 @@ from pathlib import Path
 from typing import Dict, Any, Tuple, Optional
 import numpy as np
 from scipy import signal
+try:
+    from audio_headroom import limit_pcm_bytes
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_pcm_bytes
+try:
+    from bounces_path import bounces_root
+except ImportError:  # imported as scripts.<module>
+    from scripts.bounces_path import bounces_root
 
 logger = logging.getLogger("FLStudio-SpectralMatchEQ")
 
@@ -145,7 +153,7 @@ def calibrate_spectral_match_eq(
         matched_audio *= (0.92 / peak)
 
     # Output paths
-    out_dir = Path.home() / "Music" / "FL Studio Bounces" / "Match_EQ"
+    out_dir = bounces_root() / "Match_EQ"
     out_dir.mkdir(parents=True, exist_ok=True)
 
     if not output_wav:
@@ -159,7 +167,7 @@ def calibrate_spectral_match_eq(
         wf.setnchannels(1)
         wf.setsampwidth(2)
         wf.setframerate(sample_rate)
-        wf.writeframes(int16_out.tobytes())
+        wf.writeframes(limit_pcm_bytes(int16_out.tobytes(), wf))
 
     return {
         "status": "SUCCESS",
@@ -178,7 +186,7 @@ def calibrate_spectral_match_eq(
 
 
 if __name__ == "__main__":
-    test_in = Path.home() / "Music/FL Studio Bounces/Dark_Cyber_Flamenco_Audio_Preview_16Bars.wav"
+    test_in = bounces_root() / "Dark_Cyber_Flamenco_Audio_Preview_16Bars.wav"
     if test_in.exists():
         res = calibrate_spectral_match_eq(str(test_in), target_curve="pink_noise_1overf")
         print("Match EQ Calibrator output:", res)

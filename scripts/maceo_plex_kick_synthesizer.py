@@ -9,6 +9,10 @@ import struct
 import wave
 import os
 from typing import List
+try:
+    from audio_headroom import limit_pcm_bytes
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_pcm_bytes
 
 def generate_maceo_plex_kick(
     output_path: str,
@@ -75,7 +79,7 @@ def generate_maceo_plex_kick(
         packed_data = bytearray()
         for sample in samples:
             packed_data.extend(struct.pack('<h', sample))
-        wav_file.writeframes(packed_data)
+        wav_file.writeframes(limit_pcm_bytes(packed_data, wav_file))
 
     print(f"[Maceo Plex Kick Synth] Generated Kick WAV -> {output_path}")
     return output_path
@@ -150,7 +154,7 @@ def generate_maceo_plex_kick_pattern(
         packed_data = bytearray()
         for sample in samples:
             packed_data.extend(struct.pack('<h', sample))
-        wav_file.writeframes(packed_data)
+        wav_file.writeframes(limit_pcm_bytes(packed_data, wav_file))
 
     print(f"[Maceo Plex Kick Synth] Generated Pattern WAV -> {output_path}")
     return output_path

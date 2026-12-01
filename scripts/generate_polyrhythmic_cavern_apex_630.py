@@ -27,6 +27,7 @@ The Ultimate Avant-Garde Club House Synthesis:
 8. Deterministic C5 Rubin Acoustic Linter verification (Crest Factor >= 12 dB, Coherence >= 0.95).
 """
 
+import os
 import sys
 import math
 import numpy as np
@@ -34,6 +35,10 @@ import scipy.signal as signal
 from pathlib import Path
 import soundfile as sf
 import subprocess
+try:
+    from audio_headroom import limit_audio
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_audio
 
 sys.path.insert(0, '/Users/borjafernandezangulo/10_PROJECTS/flstudio-mcp')
 sys.path.insert(0, '/Users/borjafernandezangulo/10_PROJECTS/flstudio-mcp/scripts')
@@ -275,8 +280,10 @@ def get_vocal_bum_tracks(sr=SAMPLE_RATE):
     wav_path = vocal_dir / "la_voz_bum12_alvaro.wav"
     if not wav_path.exists():
         mp3_path = vocal_dir / "la_voz_bum12_alvaro.mp3"
-        cmd = f'edge-tts --voice es-ES-AlvaroNeural --text "La voz... bum, bum, bum, bum, bum, bum, bum, bum, bum, bum, bum, bum." --write-media "{mp3_path}" && ffmpeg -y -i "{mp3_path}" -ar 44100 "{wav_path}"'
-        subprocess.run(cmd, shell=True, check=True)
+        text = "La voz... bum, bum, bum, bum, bum, bum, bum, bum, bum, bum, bum, bum."
+        subprocess.run(["edge-tts", "--voice", "es-ES-AlvaroNeural", "--text", text,
+                        "--write-media", str(mp3_path)], check=True)
+        subprocess.run(["ffmpeg", "-y", "-i", str(mp3_path), "-ar", "44100", str(wav_path)], check=True)
         
     data, in_sr = sf.read(str(wav_path))
     if data.ndim > 1:
@@ -763,12 +770,12 @@ def generate_composition():
         norm_l = (l / p) * 0.88
         norm_r = (r / p) * 0.88
         stereo_stem = np.column_stack([norm_l, norm_r])
-        sf.write(str(out_stem), stereo_stem, SAMPLE_RATE, subtype='PCM_24')
+        sf.write(str(out_stem), limit_audio(stereo_stem), SAMPLE_RATE, subtype='PCM_24')
         print(f"  ✓ Exported Stem: {name}")
 
     master_path = BOUNCES_DIR / "BORJA_MOSKV_Polirritmia_Cavernosa_Apex_Master_6m30.wav"
     master_stereo = np.column_stack([master_l, master_r])
-    sf.write(str(master_path), master_stereo, SAMPLE_RATE, subtype='PCM_24')
+    sf.write(str(master_path), limit_audio(master_stereo), SAMPLE_RATE, subtype='PCM_24')
     print(f"✅ Exported Stereo Master: {master_path.name}")
     print(f"   Size: {master_path.stat().st_size / (1024*1024):.2f} MB")
 
@@ -817,6 +824,11 @@ if __name__ == "__main__":
     compile_flp_project(stems_path, target_flp)
     
     print("\n════ RUNNING DETERMINISTIC C5 RUBIN ACOUSTIC AUDITOR ════")
-    cmd_audit = f"python3 /Users/borjafernandezangulo/.gemini/config/skills/c5-rubin-acoustic-linter/scripts/audit_acoustic_exergy.py '{master_wav}'"
-    subprocess.run(cmd_audit, shell=True, check=True)
+    # In-repo acoustic gate (the external ~/.gemini linter is not part of this repo).
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    from antigravity_truth import audit_audio
+    audit = audit_audio(master_wav)
+    print(audit)
+    if audit["status"] != "PASS_VERIFIED":
+        raise SystemExit(f"acoustic gate failed: {audit.get('reason')}")
     print("═════════════════════════════════════════════════════════\n")

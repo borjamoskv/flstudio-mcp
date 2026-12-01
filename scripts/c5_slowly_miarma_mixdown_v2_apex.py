@@ -29,6 +29,10 @@ from pathlib import Path
 from typing import Tuple, Dict, Any
 import numpy as np
 from scipy import signal
+try:
+    from audio_headroom import limit_pcm_bytes
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_pcm_bytes
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("C5-ApexMixdown-V2")
@@ -90,7 +94,7 @@ def write_wav_stereo(path: str, data: np.ndarray, sr: int, bit_depth: int = 24):
         wf.setnchannels(2)
         wf.setsampwidth(sampwidth)
         wf.setframerate(sr)
-        wf.writeframes(raw_bytes)
+        wf.writeframes(limit_pcm_bytes(raw_bytes, wf))
     logger.info(f"Saved: {path} ({bit_depth}-bit, {sr} Hz)")
 
 

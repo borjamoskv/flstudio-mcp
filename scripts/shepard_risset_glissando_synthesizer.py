@@ -17,6 +17,14 @@ import logging
 from pathlib import Path
 from typing import Dict, Any, Optional
 import numpy as np
+try:
+    from audio_headroom import limit_pcm_bytes
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_pcm_bytes
+try:
+    from bounces_path import bounces_root
+except ImportError:  # imported as scripts.<module>
+    from scripts.bounces_path import bounces_root
 
 logger = logging.getLogger("FLStudio-ShepardRisset")
 
@@ -89,7 +97,7 @@ def synthesize_shepard_risset_glissando(
         right_channel = (right_channel / peak) * 0.88
 
     # Centralized export
-    out_dir = Path.home() / "Music" / "FL Studio Bounces" / "Shepard_Risset"
+    out_dir = bounces_root() / "Shepard_Risset"
     out_dir.mkdir(parents=True, exist_ok=True)
 
     if not output_wav:
@@ -105,7 +113,7 @@ def synthesize_shepard_risset_glissando(
         wf.setnchannels(2)
         wf.setsampwidth(2)
         wf.setframerate(sr)
-        wf.writeframes(int16_out.tobytes())
+        wf.writeframes(limit_pcm_bytes(int16_out.tobytes(), wf))
 
     return {
         "status": "SUCCESS",
