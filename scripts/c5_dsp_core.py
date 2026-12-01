@@ -26,6 +26,11 @@ import numpy as np
 from scipy import signal
 
 try:
+    from audio_headroom import limit_pcm_bytes
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_pcm_bytes
+
+try:
     from scripts.c5_real_assets_bridge import get_real_room_ir
 except ImportError:
     try:
@@ -722,11 +727,11 @@ def write_pcm_wav(
             wf.setsampwidth(3)
             i32 = np.clip(np.round(processed * 8388607.0), -8388608, 8388607).astype("<i4")
             b24 = i32.flatten().view(np.uint8).reshape(-1, 4)[:, :3]
-            wf.writeframes(b24.tobytes())
+            wf.writeframes(limit_pcm_bytes(b24.tobytes(), wf))
         else:
             wf.setsampwidth(2)
             i16 = np.clip(np.round(processed * 32767.0), -32768, 32767).astype("<i2")
-            wf.writeframes(i16.tobytes())
+            wf.writeframes(limit_pcm_bytes(i16.tobytes(), wf))
 
     return out
 

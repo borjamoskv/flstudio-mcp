@@ -17,10 +17,6 @@ from pathlib import Path
 import numpy as np
 from scipy import signal
 try:
-    from audio_headroom import limit_pcm_bytes
-except ImportError:  # imported as scripts.<module>
-    from scripts.audio_headroom import limit_pcm_bytes
-try:
     from bounces_path import bounces_root
 except ImportError:  # imported as scripts.<module>
     from scripts.bounces_path import bounces_root

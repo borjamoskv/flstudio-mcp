@@ -24,6 +24,10 @@ from typing import Any, Dict, Optional, Tuple
 
 import numpy as np
 from scipy import ndimage, signal
+try:
+    from audio_headroom import limit_pcm_bytes
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_pcm_bytes
 
 WORKSPACE_DIR = Path(__file__).resolve().parent.parent
 if str(WORKSPACE_DIR) not in sys.path:
@@ -985,14 +989,14 @@ def master_audio_reverse_engineered(
             wf.setnchannels(2)
             wf.setsampwidth(3)
             wf.setframerate(sample_rate)
-            wf.writeframes(limit_pcm_bytes(bytes_3.tobytes(), wf))
+            wf.writeframes(limit_pcm_bytes(bytes_3.tobytes(), wf, target_dbtp=min(target_dbtp, 0.0)))
     else:
         int16_data = np.clip(np.round(mastered * 32767.0), -32768, 32767).astype("<i2")
         with wave.open(str(output_file), "wb") as wf:
             wf.setnchannels(2)
             wf.setsampwidth(2)
             wf.setframerate(sample_rate)
-            wf.writeframes(limit_pcm_bytes(int16_data.tobytes(), wf))
+            wf.writeframes(limit_pcm_bytes(int16_data.tobytes(), wf, target_dbtp=min(target_dbtp, 0.0)))
 
     return {
         "status": "SUCCESS",

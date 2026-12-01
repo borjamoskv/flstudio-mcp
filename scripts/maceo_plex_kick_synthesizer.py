@@ -10,10 +10,6 @@ import math
 import sys
 from pathlib import Path
 from typing import List
-try:
-    from audio_headroom import limit_pcm_bytes
-except ImportError:  # imported as scripts.<module>
-    from scripts.audio_headroom import limit_pcm_bytes
 
 import numpy as np
 

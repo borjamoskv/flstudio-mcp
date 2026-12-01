@@ -166,11 +166,11 @@ def master_audio_ebu_r128(
             wf.setsampwidth(3)
             i32 = np.clip(np.round(mastered_stereo * 8388607.0), -8388608, 8388607).astype("<i4")
             b24 = i32.flatten().view(np.uint8).reshape(-1, 4)[:, :3]
-            wf.writeframes(b24.tobytes())
+            wf.writeframes(limit_pcm_bytes(b24.tobytes(), wf, target_dbtp=min(target_true_peak_dbtp, 0.0)))
         else:
             wf.setsampwidth(2)
             i16 = np.clip(np.round(mastered_stereo * 32767.0), -32768, 32767).astype("<i2")
-            wf.writeframes(i16.tobytes())
+            wf.writeframes(limit_pcm_bytes(i16.tobytes(), wf, target_dbtp=min(target_true_peak_dbtp, 0.0)))
 
     return {
         "status": "SUCCESS",
