@@ -23,6 +23,10 @@ import logging
 from pathlib import Path
 from typing import Dict, Any, Optional, Tuple
 import numpy as np
+try:
+    from bounces_path import bounces_root
+except ImportError:  # imported as scripts.<module>
+    from scripts.bounces_path import bounces_root
 
 logger = logging.getLogger("FLStudio-Dither")
 
@@ -84,7 +88,7 @@ def apply_psychoacoustic_noise_shaping_dither(
             target_path = p
 
     if not target_path:
-        bounces_dir = Path.home() / "Music" / "FL Studio Bounces"
+        bounces_dir = bounces_root()
         candidates = list(bounces_dir.glob("**/*.wav"))
         if candidates:
             target_path = candidates[0]
@@ -152,7 +156,7 @@ def apply_psychoacoustic_noise_shaping_dither(
     theoretical_snr_db = round(target_bit_depth * 6.02 + 1.76, 1)
 
     # Centralized export
-    out_dir = Path.home() / "Music" / "FL Studio Bounces" / "Dither_NoiseShaping"
+    out_dir = bounces_root() / "Dither_NoiseShaping"
     out_dir.mkdir(parents=True, exist_ok=True)
 
     mode_str = "NoiseShaped" if noise_shaping else "FlatTPDF"

@@ -7,6 +7,10 @@ cockpit at ~/Music/FL Studio Bounces/fl_studio_cyber_hud.html.
 
 from pathlib import Path
 from typing import Optional
+try:
+    from bounces_path import bounces_root
+except ImportError:  # imported as scripts.<module>
+    from scripts.bounces_path import bounces_root
 
 HTML_CONTENT = r"""<!DOCTYPE html>
 <html lang="es">
@@ -431,7 +435,7 @@ HTML_CONTENT = r"""<!DOCTYPE html>
 
 def export_web_audio_hud(output_path: Optional[Path] = None) -> Path:
     if output_path is None:
-        output_path = Path.home() / "Music/FL Studio Bounces/fl_studio_cyber_hud.html"
+        output_path = bounces_root() / "fl_studio_cyber_hud.html"
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with open(output_path, "w", encoding="utf-8") as f:
@@ -444,6 +448,6 @@ export_cyber_hud = export_web_audio_hud
 
 
 if __name__ == "__main__":
-    out = Path.home() / "Music/FL Studio Bounces/fl_studio_cyber_hud.html"
+    out = bounces_root() / "fl_studio_cyber_hud.html"
     export_web_audio_hud(out)
     print(f"✅ Generated Standalone Cyber HUD v10.0: {out} ({out.stat().st_size / 1024:.1f} KB)")

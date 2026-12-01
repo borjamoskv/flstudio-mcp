@@ -2601,7 +2601,6 @@ SELF_TEST_PROBES = [
     ("dissonance_calculator", lambda: fl_calculate_sensory_dissonance(440.0, 466.16)),
     ("bounces_catalog", lambda: fl_catalog_music_bounces()),
     ("daw_query", _probe_daw_query),
-    ("live_telemetry", _probe_telemetry),
     ("headless_audio_dsp", lambda: fl_render_headless_audio_preview()),
     ("spectral_auditor", lambda: fl_analyze_audio_spectrum(str(_preview_wav()))),
     ("web_audio_hud", lambda: fl_export_web_audio_hud()),
@@ -2609,6 +2608,7 @@ SELF_TEST_PROBES = [
     ("transient_slicer", lambda: fl_slice_audio_transients(input_wav=str(_preview_wav()))),
     ("midi_cc_automation", lambda: fl_generate_midi_cc_automation()),
     ("sytrus_harmor_presets", lambda: fl_generate_sytrus_microtonal_preset()),
+    ("multitrack_stems_pack", lambda: fl_render_multitrack_stems_pack()),  # feeds transcriber + carver
     ("cockpit_server_lifecycle", _probe_cockpit_server),
     ("causal_mixer_dag", _probe_causal_dag),
     ("posix_shm_ring", _probe_shm_ring),
@@ -2659,6 +2659,7 @@ MANDATORY_SUBSYSTEMS = ("midi_port", "fl_bridge_handshake", "live_telemetry")
 
 def _run_probe(fn) -> Dict[str, Any]:
     t0 = time.perf_counter()
+    started = time.time() - 1.0  # 1 s slack for coarse filesystem mtimes
     try:
         res = fn()
     except Exception as e:
@@ -2667,13 +2668,14 @@ def _run_probe(fn) -> Dict[str, Any]:
     status, detail = classify_result(res)
     entry: Dict[str, Any] = {"status": status.value, "detail": detail}
     if status is Status.PASS_VERIFIED:
-        art_status, evidence = verify_artifacts(res)
+        art_status, evidence = verify_artifacts(res, since=started)
         if evidence:
             entry["artifacts"] = evidence
         if art_status is not Status.PASS_VERIFIED:
             entry["status"] = art_status.value
             entry["detail"] = "artifact evidence failed: " + "; ".join(
-                f"{Path(e['file']).name}: {e.get('reason')}" for e in evidence if e.get("status") != "PASS_VERIFIED")
+                f"{Path(e['file']).name}: {e.get('reason')}" for e in evidence
+                if e.get("role") != "input" and e.get("status") != "PASS_VERIFIED")
     entry["elapsed_ms"] = round((time.perf_counter() - t0) * 1000, 1)
     return entry
 
@@ -2702,6 +2704,8 @@ def fl_run_self_test() -> Dict[str, Any]:
     hs = bridge.hello()
     results["tests"]["fl_bridge_handshake"] = {"status": hs.status.value, "detail": hs.detail,
                                                "handshake": bridge.handshake}
+    # Mandatory subsystems are checked together, before the long offline probes.
+    results["tests"]["live_telemetry"] = _run_probe(_probe_telemetry)
     for key, fn in SELF_TEST_PROBES:
         results["tests"][key] = _run_probe(fn)
 

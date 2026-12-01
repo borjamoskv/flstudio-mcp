@@ -17,6 +17,14 @@ from pathlib import Path
 from typing import Dict, Any, Tuple, Optional
 import numpy as np
 from scipy import signal
+try:
+    from audio_headroom import limit_true_peak
+except ImportError:  # imported as scripts.<module>
+    from scripts.audio_headroom import limit_true_peak
+try:
+    from bounces_path import bounces_root
+except ImportError:  # imported as scripts.<module>
+    from scripts.bounces_path import bounces_root
 
 logger = logging.getLogger("FLStudio-ConvolutionReverb")
 
@@ -195,7 +203,7 @@ def convolve_acoustic_space(
         out_stereo *= (0.92 / peak)
 
     # Destination paths
-    out_dir = Path.home() / "Music" / "FL Studio Bounces" / "Reverb_Acoustics"
+    out_dir = bounces_root() / "Reverb_Acoustics"
     out_dir.mkdir(parents=True, exist_ok=True)
 
     if not output_wav:
@@ -209,7 +217,7 @@ def convolve_acoustic_space(
 
     # Export IR WAV if not already written
     if not ir_file.exists():
-        int16_rir = np.clip(rir_stereo * 32767.0, -32768, 32767).astype(np.int16)
+        int16_rir = np.clip(limit_true_peak(rir_stereo) * 32767.0, -32768, 32767).astype(np.int16)
         with wave.open(str(ir_file), "wb") as wf:
             wf.setnchannels(2)
             wf.setsampwidth(2)
@@ -240,7 +248,7 @@ def convolve_acoustic_space(
 
 
 if __name__ == "__main__":
-    test_in = Path.home() / "Music/FL Studio Bounces/Dark_Cyber_Flamenco_Audio_Preview_16Bars.wav"
+    test_in = bounces_root() / "Dark_Cyber_Flamenco_Audio_Preview_16Bars.wav"
     if test_in.exists():
         res = convolve_acoustic_space(str(test_in), room_profile="alhambra_flamenco_cave", wet_mix=0.30)
         print("Convolution Reverb output:", res)

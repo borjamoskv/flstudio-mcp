@@ -18,6 +18,10 @@ from pathlib import Path
 from typing import Dict, Any, List, Optional
 
 from scripts.fl_flp_project_builder import FLPProjectBuilder
+try:
+    from bounces_path import bounces_root
+except ImportError:  # imported as scripts.<module>
+    from scripts.bounces_path import bounces_root
 
 logger = logging.getLogger("FLStudio-PlaylistArranger")
 
@@ -89,7 +93,7 @@ def compile_playlist_song_arrangement(
 
     # Output directory setup
     if not output_path:
-        out_dir = Path.home() / "Music" / "FL Studio Bounces" / "Projects"
+        out_dir = bounces_root() / "Projects"
         out_dir.mkdir(parents=True, exist_ok=True)
         flp_file = out_dir / "Dark_Cyber_Flamenco_Arranged_Song_v14.flp"
         json_manifest = out_dir / "Dark_Cyber_Flamenco_Arrangement_Manifest_v14.json"

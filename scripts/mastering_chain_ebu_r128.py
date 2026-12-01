@@ -17,6 +17,10 @@ from pathlib import Path
 from typing import Dict, Any, Tuple, Optional
 import numpy as np
 from scipy import signal
+try:
+    from bounces_path import bounces_root
+except ImportError:  # imported as scripts.<module>
+    from scripts.bounces_path import bounces_root
 
 logger = logging.getLogger("FLStudio-MasteringChain")
 
@@ -180,7 +184,7 @@ def master_audio_ebu_r128(
     peak_dbtp_after = calculate_true_peak_dbtp(mastered_stereo)
 
     # Destination paths
-    out_dir = Path.home() / "Music" / "FL Studio Bounces" / "Master"
+    out_dir = bounces_root() / "Master"
     out_dir.mkdir(parents=True, exist_ok=True)
 
     if not output_wav:
@@ -218,7 +222,7 @@ def master_audio_ebu_r128(
 
 
 if __name__ == "__main__":
-    test_in = Path.home() / "Music/FL Studio Bounces/Dark_Cyber_Flamenco_Audio_Preview_16Bars.wav"
+    test_in = bounces_root() / "Dark_Cyber_Flamenco_Audio_Preview_16Bars.wav"
     if test_in.exists():
         res = master_audio_ebu_r128(str(test_in))
         print("Mastering Suite output:", res)

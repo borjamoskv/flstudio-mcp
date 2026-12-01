@@ -18,6 +18,10 @@ from pathlib import Path
 from typing import Dict, Any, Optional, Tuple
 import numpy as np
 from scipy import signal
+try:
+    from bounces_path import bounces_root
+except ImportError:  # imported as scripts.<module>
+    from scripts.bounces_path import bounces_root
 
 logger = logging.getLogger("FLStudio-WDF")
 
@@ -134,7 +138,7 @@ def saturate_audio_wdf_analog(
     - mix_wet: dry/wet blend ratio (0.0 to 1.0)
     """
     if not input_wav:
-        bounces_dir = Path.home() / "Music" / "FL Studio Bounces"
+        bounces_dir = bounces_root()
         default_wav = bounces_dir / "Dark_Cyber_Flamenco_Audio_Preview_16Bars.wav"
         if not default_wav.exists():
             from scripts.fl_headless_audio_synthesizer import render_headless_dark_cyber_flamenco
@@ -188,7 +192,7 @@ def saturate_audio_wdf_analog(
         blended = (blended / peak) * 0.95
 
     # Output directory
-    out_dir = Path.home() / "Music" / "FL Studio Bounces" / "Analog_WDF"
+    out_dir = bounces_root() / "Analog_WDF"
     out_dir.mkdir(parents=True, exist_ok=True)
 
     if not output_wav:

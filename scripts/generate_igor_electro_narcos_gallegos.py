@@ -24,6 +24,10 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 import scipy.signal as signal
+try:
+    from bounces_path import bounces_root
+except ImportError:  # imported as scripts.<module>
+    from scripts.bounces_path import bounces_root
 
 # ==============================================================================
 # CONFIGURACIÓN BÁSICA & PARÁMETROS TEMPORALES
@@ -38,7 +42,7 @@ TOTAL_DURATION = BAR_DUR * TOTAL_BARS     # ~118.15 seg (1:58 min)
 TOTAL_SAMPLES = int(SAMPLE_RATE * TOTAL_DURATION)
 
 # Rutas Centralizadas de Producción
-BOUNCES_DIR = Path.home() / "Music" / "FL Studio Bounces"
+BOUNCES_DIR = bounces_root()
 STEMS_DIR = BOUNCES_DIR / "IGOR_ELECTRO_STEMS"
 PROJECTS_DIR = BOUNCES_DIR / "Projects"
 VOCALS_DIR_V2 = Path("/tmp/igor_narcos_v2")

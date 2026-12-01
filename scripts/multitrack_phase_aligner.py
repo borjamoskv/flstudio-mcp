@@ -24,6 +24,10 @@ import logging
 from pathlib import Path
 from typing import Dict, Any, Optional, Tuple
 import numpy as np
+try:
+    from bounces_path import bounces_root
+except ImportError:  # imported as scripts.<module>
+    from scripts.bounces_path import bounces_root
 
 logger = logging.getLogger("FLStudio-PhaseAlign")
 
@@ -94,7 +98,7 @@ def align_multitrack_stems_phase(
     """
     Measures and aligns acoustic phase between two multitrack stems to eliminate comb filtering.
     """
-    bounces_dir = Path.home() / "Music" / "FL Studio Bounces"
+    bounces_dir = bounces_root()
 
     # Resolve reference WAV
     ref_path = None
@@ -209,7 +213,7 @@ def align_multitrack_stems_phase(
         sum_mix = (sum_mix / peak) * 0.88
 
     # Centralized export
-    out_dir = Path.home() / "Music" / "FL Studio Bounces" / "Phase_Aligned"
+    out_dir = bounces_root() / "Phase_Aligned"
     out_dir.mkdir(parents=True, exist_ok=True)
 
     out_file = Path(output_wav).expanduser().resolve() if output_wav else out_dir / f"Aligned_Sum_{ref_tag}_x_{sec_tag}.wav"

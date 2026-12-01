@@ -24,6 +24,10 @@ import struct
 import logging
 from pathlib import Path
 from typing import Dict, Any, Optional
+try:
+    from bounces_path import bounces_root
+except ImportError:  # imported as scripts.<module>
+    from scripts.bounces_path import bounces_root
 
 logger = logging.getLogger("FLStudio-StemCompiler")
 
@@ -60,7 +64,7 @@ def compile_multitrack_stems_flp(
     - output_flp: target .flp path
     """
     if not stems_dir:
-        bounces_dir = Path.home() / "Music" / "FL Studio Bounces"
+        bounces_dir = bounces_root()
         default_dir = bounces_dir / "Stems" / "Dark_Cyber_Flamenco_Stems_16Bars"
         if not default_dir.exists() or not list(default_dir.glob("*.wav")):
             from scripts.fl_stems_generator import generate_flamenco_stems_pack
@@ -187,7 +191,7 @@ def compile_multitrack_stems_flp(
     flp_binary = flhd + fldt
 
     # Output directory
-    out_dir = Path.home() / "Music" / "FL Studio Bounces" / "Projects"
+    out_dir = bounces_root() / "Projects"
     out_dir.mkdir(parents=True, exist_ok=True)
 
     if not output_flp:

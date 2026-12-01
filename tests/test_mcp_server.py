@@ -163,10 +163,10 @@ class TestFLStudioMCPServer(unittest.TestCase):
         self.assertEqual(test_summary["tests"]["fl_bridge_handshake"]["status"], "SIMULATED")
         self.assertEqual(test_summary["tests"]["dissonance_calculator"]["status"], "PASS_VERIFIED")
         self.assertEqual(test_summary["tests"]["bounces_catalog"]["status"], "PASS_VERIFIED")
-        if test_summary["status_counts"].get("FAIL"):
-            self.assertEqual(test_summary["overall_status"], "DEGRADED")
-        else:
-            self.assertEqual(test_summary["overall_status"], "SIMULATED")
+        failed = {k: v["detail"] for k, v in test_summary["tests"].items() if v["status"] == "FAIL"}
+        self.assertEqual(failed, {})
+        self.assertEqual(test_summary["tests"]["live_telemetry"]["status"], "SIMULATED")
+        self.assertEqual(test_summary["overall_status"], "SIMULATED")
 
     def test_12_headless_audio_preview(self):
         """Verifies pure Python headless audio preview synthesis."""

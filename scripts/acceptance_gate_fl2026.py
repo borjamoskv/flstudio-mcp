@@ -39,6 +39,8 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
+from scripts.bounces_path import bounces_root  # noqa: E402
+
 from antigravity_truth import Status, audit_audio  # noqa: E402
 
 STEPS = [
@@ -145,8 +147,7 @@ async def run(args) -> dict:
         if state.get("changed_flag"):
             steps["6_flp_compile_and_open"] = {"status": "BLOCKED", "reason": "current FL project has unsaved changes; save it yourself first"}
         else:
-            out = Path(os.environ.get("ANTIGRAVITY_BOUNCES_DIR") or Path.home() / "Music/FL Studio Bounces") \
-                / "Acceptance" / f"acceptance_{time.strftime('%Y%m%d_%H%M%S')}.flp"
+            out = bounces_root() / "Acceptance" / f"acceptance_{time.strftime('%Y%m%d_%H%M%S')}.flp"
             comp = await g.call("fl_compile_flp_project", output_path=str(out))
             opened = await g.call("fl_open_project_or_midi", file_path=str(out), auto_confirm=False)
             title, deadline = "", time.time() + 30

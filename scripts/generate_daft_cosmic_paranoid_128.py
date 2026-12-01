@@ -27,6 +27,10 @@ from typing import Dict, List, Tuple
 import numpy as np
 from scipy import signal
 import soundfile as sf
+try:
+    from bounces_path import bounces_root
+except ImportError:  # imported as scripts.<module>
+    from scripts.bounces_path import bounces_root
 
 WORKSPACE_DIR = Path(__file__).resolve().parent.parent
 if str(WORKSPACE_DIR) not in sys.path:
@@ -43,7 +47,7 @@ TOTAL_BARS = 128
 DURATION_SEC = TOTAL_BARS * BAR_SEC
 TOTAL_SAMPLES = int(round(SAMPLE_RATE * DURATION_SEC))
 
-BOUNCES_DIR = Path.home() / "Music" / "FL Studio Bounces"
+BOUNCES_DIR = bounces_root()
 STEMS_DIR = BOUNCES_DIR / "DAFT_COSMIC_PARANOID_128_STEMS"
 MASTER_WAV_PATH = BOUNCES_DIR / "DAFT_COSMIC_PARANOID_128_MASTER_48k_24b.wav"
 MASTER_MP3_PATH = BOUNCES_DIR / "DAFT_COSMIC_PARANOID_128_MASTER_320k.mp3"

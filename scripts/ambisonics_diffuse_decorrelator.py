@@ -18,6 +18,10 @@ from pathlib import Path
 from typing import Dict, Any, Tuple, Optional
 import numpy as np
 from scipy import signal
+try:
+    from bounces_path import bounces_root
+except ImportError:  # imported as scripts.<module>
+    from scripts.bounces_path import bounces_root
 
 logger = logging.getLogger("FLStudio-AmbisonicsDecorrelator")
 
@@ -121,7 +125,7 @@ def decorrelate_spatial_ambisonics(
         out_audio *= (0.92 / peak)
 
     # Destination paths
-    out_dir = Path.home() / "Music" / "FL Studio Bounces" / "Diffuse_Fields"
+    out_dir = bounces_root() / "Diffuse_Fields"
     out_dir.mkdir(parents=True, exist_ok=True)
 
     if not output_wav:
@@ -151,7 +155,7 @@ def decorrelate_spatial_ambisonics(
 
 
 if __name__ == "__main__":
-    bounces = Path.home() / "Music/FL Studio Bounces"
+    bounces = bounces_root()
     test_amb = bounces / "Ambisonics/Dark_Cyber_Flamenco_Audio_Preview_16Bars_Ambisonics_BFormat_ACN.wav"
     if test_amb.exists():
         res = decorrelate_spatial_ambisonics(str(test_amb), diffuse_amount=0.35)

@@ -8,6 +8,10 @@ MPC groove swing, and flam accents for percussion and rhythmic synth lines.
 from pathlib import Path
 from typing import List
 import mido
+try:
+    from bounces_path import bounces_root
+except ImportError:  # imported as scripts.<module>
+    from scripts.bounces_path import bounces_root
 
 
 def bjorklund(k: int, n: int) -> List[int]:
@@ -45,7 +49,7 @@ def generate_euclidean_midi_clip(
     track_name: str = "Euclidean Groove"
 ) -> Path:
     if output_path is None:
-        output_path = Path.home() / f"Music/FL Studio Bounces/Euclidean_E_{pulses}_{steps}_{int(bpm)}BPM.mid"
+        output_path = bounces_root() / f"Euclidean_E_{pulses}_{steps}_{int(bpm)}BPM.mid"
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
     pattern = bjorklund(pulses, steps)
@@ -95,6 +99,6 @@ def generate_euclidean_midi_clip(
 
 
 if __name__ == "__main__":
-    out = Path.home() / "Music/FL Studio Bounces/Euclidean_E_7_12_Bulerias.mid"
+    out = bounces_root() / "Euclidean_E_7_12_Bulerias.mid"
     generate_euclidean_midi_clip(pulses=7, steps=12, bars=8, bpm=112.0, note_number=69, swing_percent=62.0, output_path=out, track_name="Palmas Bulerías")
     print(f"✅ Generated Euclidean MIDI: {out}")

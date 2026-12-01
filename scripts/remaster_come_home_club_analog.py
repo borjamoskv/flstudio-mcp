@@ -25,12 +25,16 @@ from scipy import signal
 import soundfile as sf
 import pyloudnorm as pln
 import librosa
+try:
+    from bounces_path import bounces_root
+except ImportError:  # imported as scripts.<module>
+    from scripts.bounces_path import bounces_root
 
 # Workspace configuration
 WORKSPACE_DIR = Path(__file__).resolve().parent.parent
 if str(WORKSPACE_DIR) not in sys.path:
     sys.path.insert(0, str(WORKSPACE_DIR))
-BOUNCES_DIR = Path.home() / "Music" / "FL Studio Bounces"
+BOUNCES_DIR = bounces_root()
 STEMS_DIR = BOUNCES_DIR / "Stems" / "Come_Home_Club_Remaster"
 
 INPUT_WAV = Path("/Users/borjafernandezangulo/Downloads/Borja Moskv - Come home for the trumpets (Remix).wav")

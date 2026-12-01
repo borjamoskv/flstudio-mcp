@@ -41,6 +41,10 @@ import soundfile as sf
 from scipy import signal
 from pathlib import Path
 import sys
+try:
+    from bounces_path import bounces_root
+except ImportError:  # imported as scripts.<module>
+    from scripts.bounces_path import bounces_root
 
 # Add scripts directory for FLP compiler
 sys.path.insert(0, str(Path(__file__).parent))
@@ -49,7 +53,7 @@ MUSIC_DIR = Path.home() / "Music"
 OUTPUT_WAV = MUSIC_DIR / "COSMIC_MICROTONAL_UKG_4REAL.wav"
 OUTPUT_MP3 = MUSIC_DIR / "COSMIC_MICROTONAL_UKG_4REAL.mp3"
 STEMS_DIR = MUSIC_DIR / "Synthesized_Stems" / "Cosmic_Microtonal_UKG_4Real"
-PROJECTS_DIR = MUSIC_DIR / "FL Studio Bounces" / "Projects"
+PROJECTS_DIR = bounces_root() / "Projects"
 OUTPUT_FLP = PROJECTS_DIR / "Cosmic_Microtonal_UKG_4Real_Session.flp"
 
 SAMPLES_BASE = MUSIC_DIR / "LIBRARY" / "04-Stems" / "Samples" / "SAMPLES"

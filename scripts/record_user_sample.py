@@ -14,10 +14,14 @@ import json
 import subprocess
 import argparse
 from pathlib import Path
+try:
+    from bounces_path import bounces_root
+except ImportError:  # imported as scripts.<module>
+    from scripts.bounces_path import bounces_root
 
 WORKSPACE_DIR = Path(__file__).resolve().parent.parent
 RECORDED_DIR = WORKSPACE_DIR / "samples" / "recorded"
-BOUNCES_DIR = Path.home() / "Music" / "FL Studio Bounces"
+BOUNCES_DIR = bounces_root()
 
 RECORDED_DIR.mkdir(parents=True, exist_ok=True)
 BOUNCES_DIR.mkdir(parents=True, exist_ok=True)

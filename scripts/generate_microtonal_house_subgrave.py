@@ -25,12 +25,16 @@ import soundfile as sf
 from scipy import signal
 from pathlib import Path
 import sys
+try:
+    from bounces_path import bounces_root
+except ImportError:  # imported as scripts.<module>
+    from scripts.bounces_path import bounces_root
 
 MUSIC_DIR = Path.home() / "Music"
 OUTPUT_WAV = MUSIC_DIR / "MICROTONAL_HOUSE_SUBGRAVE_TIMBALES_XILOFONOS.wav"
 OUTPUT_MP3 = MUSIC_DIR / "MICROTONAL_HOUSE_SUBGRAVE_TIMBALES_XILOFONOS.mp3"
 STEMS_DIR = MUSIC_DIR / "Synthesized_Stems" / "Microtonal_House"
-PROJECTS_DIR = MUSIC_DIR / "FL Studio Bounces" / "Projects"
+PROJECTS_DIR = bounces_root() / "Projects"
 OUTPUT_FLP = PROJECTS_DIR / "Microtonal_House_Subgrave_Session.flp"
 
 MITXU_QUEJIO_PATH = MUSIC_DIR / "LIBRARY" / "03-IA" / "Voice_Clones" / "WhatsApp" / "Mitxu" / "cloned_generations" / "mitxu_flamenco_quejio_buleria.wav"

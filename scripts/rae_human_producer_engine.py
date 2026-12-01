@@ -33,6 +33,10 @@ from typing import Any, Dict, List, Optional
 
 import numpy as np
 from scipy import signal
+try:
+    from bounces_path import bounces_root
+except ImportError:  # imported as scripts.<module>
+    from scripts.bounces_path import bounces_root
 
 WORKSPACE_DIR = Path(__file__).resolve().parent.parent
 if str(WORKSPACE_DIR) not in sys.path:
@@ -48,7 +52,7 @@ from scripts.mastering_reverse_engine_fl import (  # noqa: E402
 
 # All generated output lives under the bounces dir (never inside the repo).
 BOUNCES_DIR = Path(
-    os.environ.get("ANTIGRAVITY_BOUNCES_DIR") or (Path.home() / "Music/FL Studio Bounces")
+    os.environ.get("ANTIGRAVITY_BOUNCES_DIR") or (bounces_root())
 ).expanduser() / "RAE_Human_Engine"
 DOC_GUIDE_PATH = BOUNCES_DIR / "docs/fl_studio_rae_human_production_protocol.md"
 

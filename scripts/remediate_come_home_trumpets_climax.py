@@ -30,13 +30,17 @@ import numpy as np
 from scipy import signal
 import soundfile as sf
 import pyloudnorm as pln
+try:
+    from bounces_path import bounces_root
+except ImportError:  # imported as scripts.<module>
+    from scripts.bounces_path import bounces_root
 
 
 WORKSPACE_DIR = Path(__file__).resolve().parent.parent
 FLAC_PATH = WORKSPACE_DIR / "bounces/damon_jee_curses_microtonal/Borja Moskv -  Come Home for the Trumpets.flac"
 BACKUP_FLAC = WORKSPACE_DIR / "bounces/damon_jee_curses_microtonal/Borja Moskv -  Come Home for the Trumpets.orig.flac"
 
-MUSIC_BOUNCES_DIR = Path.home() / "Music/FL Studio Bounces"
+MUSIC_BOUNCES_DIR = bounces_root()
 OUTPUT_MASTER_WAV = MUSIC_BOUNCES_DIR / "Borja Moskv - Come home for the trumpets (C5 Apex Remaster -1dBTP).wav"
 OUTPUT_MASTER_FLAC = MUSIC_BOUNCES_DIR / "Borja Moskv - Come home for the trumpets (C5 Apex Remaster -1dBTP).flac"
 
