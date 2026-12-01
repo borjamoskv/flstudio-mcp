@@ -8,6 +8,7 @@ Aplica las firmas sonoras de BICEP (Glue / Atlas / Water):
 3. Shimmer Reverb Swell en la transición del breakdown (01:40 - 02:00).
 """
 
+import os
 import numpy as np
 import soundfile as sf
 from scipy import signal
@@ -17,8 +18,8 @@ try:
 except ImportError:  # imported as scripts.<module>
     from scripts.audio_headroom import limit_audio
 
-INPUT_PATH = '/Users/borjafernandezangulo/99_CUARENTENA_TERMICA/25_BOCETOS/audio/01_borja_moskv_releases/reworks_and_edits/Borja Moskv - Bicho Raro (C5 Remastered).wav'
-OUTPUT_PATH = '/Users/borjafernandezangulo/99_CUARENTENA_TERMICA/25_BOCETOS/audio/01_borja_moskv_releases/reworks_and_edits/Borja Moskv - Bicho Raro (BICEP Edit).wav'
+INPUT_PATH = os.path.expanduser('~/99_CUARENTENA_TERMICA/25_BOCETOS/audio/01_borja_moskv_releases/reworks_and_edits/Borja Moskv - Bicho Raro (C5 Remastered).wav')
+OUTPUT_PATH = os.path.expanduser('~/99_CUARENTENA_TERMICA/25_BOCETOS/audio/01_borja_moskv_releases/reworks_and_edits/Borja Moskv - Bicho Raro (BICEP Edit).wav')
 
 def apply_bicep_tape_delay(data, sr, bpm=97.51, wet=0.18):
     """

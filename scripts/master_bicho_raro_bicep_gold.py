@@ -11,6 +11,7 @@ Integra:
 5. Limiter / Soft-Clipper Multibanda de Masterización comercial para fijar -11.5 LUFS / -1.0 dBFS True Peak.
 """
 
+import os
 import numpy as np
 import soundfile as sf
 from scipy import signal
@@ -20,8 +21,8 @@ try:
 except ImportError:  # imported as scripts.<module>
     from scripts.audio_headroom import limit_audio
 
-INPUT_PATH = '/Users/borjafernandezangulo/99_CUARENTENA_TERMICA/25_BOCETOS/audio/01_borja_moskv_releases/reworks_and_edits/Borja Moskv - Bicho Raro.wav'
-OUTPUT_PATH = '/Users/borjafernandezangulo/99_CUARENTENA_TERMICA/25_BOCETOS/audio/01_borja_moskv_releases/reworks_and_edits/Borja Moskv - Bicho Raro (GOLD MASTER BICEP EDIT).wav'
+INPUT_PATH = os.path.expanduser('~/99_CUARENTENA_TERMICA/25_BOCETOS/audio/01_borja_moskv_releases/reworks_and_edits/Borja Moskv - Bicho Raro.wav')
+OUTPUT_PATH = os.path.expanduser('~/99_CUARENTENA_TERMICA/25_BOCETOS/audio/01_borja_moskv_releases/reworks_and_edits/Borja Moskv - Bicho Raro (GOLD MASTER BICEP EDIT).wav')
 
 def create_high_shelf(cutoff, gain_db, fs, q=0.707):
     A = 10 ** (gain_db / 40.0)

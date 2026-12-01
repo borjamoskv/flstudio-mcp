@@ -19,8 +19,8 @@ try:
 except ImportError:  # imported as scripts.<module>
     from scripts.audio_headroom import limit_audio
 
-INPUT_PATH = '/Users/borjafernandezangulo/99_CUARENTENA_TERMICA/25_BOCETOS/audio/01_borja_moskv_releases/reworks_and_edits/Borja Moskv - Bicho Raro.wav'
-OUTPUT_DIR = '/Users/borjafernandezangulo/99_CUARENTENA_TERMICA/25_BOCETOS/audio/01_borja_moskv_releases/reworks_and_edits'
+INPUT_PATH = os.path.expanduser('~/99_CUARENTENA_TERMICA/25_BOCETOS/audio/01_borja_moskv_releases/reworks_and_edits/Borja Moskv - Bicho Raro.wav')
+OUTPUT_DIR = os.path.expanduser('~/99_CUARENTENA_TERMICA/25_BOCETOS/audio/01_borja_moskv_releases/reworks_and_edits')
 OUTPUT_PATH = os.path.join(OUTPUT_DIR, 'Borja Moskv - Bicho Raro (C5 Remastered).wav')
 
 def create_high_shelf(cutoff, gain_db, fs, q=0.707):

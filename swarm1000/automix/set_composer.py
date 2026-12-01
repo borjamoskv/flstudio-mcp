@@ -367,7 +367,7 @@ class AutonomousSetComposer:
         return transitions
 
 if __name__ == "__main__":
-    test_dir = "/Users/borjafernandezangulo/10_PROJECTS/dj_tascas_set/tracks"
+    test_dir = os.path.expanduser("~/10_PROJECTS/dj_tascas_set/tracks")
     if os.path.exists(test_dir):
         composer = AutonomousSetComposer(test_dir)
         composer.scan_and_analyze()

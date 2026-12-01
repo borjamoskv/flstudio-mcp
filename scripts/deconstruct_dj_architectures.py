@@ -13,17 +13,18 @@ Protocolo C5-REAL (Cortafuegos 16):
 - Extracción de interfaces, latencias y modelos de consenso para SWARM-1000.
 """
 
+import os
 import json
 import subprocess
 from pathlib import Path
 
-BASE_DIR = Path("/Users/borjafernandezangulo/10_PROJECTS/flstudio-mcp")
+BASE_DIR = Path(os.path.expanduser("~/10_PROJECTS/flstudio-mcp"))
 ARTIFACTS_DIR = BASE_DIR / "artifacts"
 ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
 
 REPORT_PATH = ARTIFACTS_DIR / "dj_clean_room_dissection_report.json"
 
-SWARMDJ_PATH = Path("/Users/borjafernandezangulo/10_PROJECTS/swarmdj")
+SWARMDJ_PATH = Path(os.path.expanduser("~/10_PROJECTS/swarmdj"))
 DJSTUDIO_APP = Path("/Applications/DJ.Studio Next.app")
 SERATO_APP = Path("/Applications/Serato DJ Pro.app")
 

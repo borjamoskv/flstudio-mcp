@@ -15,6 +15,7 @@ Métricas:
 - Master Stereo PCM 24-bit 44.1kHz + 10 Stems + Proyecto FL Studio (.flp).
 """
 
+import os
 import sys
 import time
 import numpy as np
@@ -466,7 +467,7 @@ def render_dark_cyber_flamenco_club_culto():
     stereo_master = np.vstack((master_l, master_r)).T
 
     # Directorios canónicos
-    bounces_dir = Path("/Users/borjafernandezangulo/Music/LIBRARY/04-Stems/FL_Studio/Bounces")
+    bounces_dir = Path(os.path.expanduser("~/Music/LIBRARY/04-Stems/FL_Studio/Bounces"))
     stems_dir = bounces_dir / "BORJA_MOSKV_Buleria_de_Chentsov_OMEGA_STEMS"
     stems_dir.mkdir(parents=True, exist_ok=True)
     projects_dir = bounces_dir / "Projects"
@@ -502,7 +503,7 @@ def render_dark_cyber_flamenco_club_culto():
     # Compilar proyecto FL Studio (.flp)
     flp_path = projects_dir / "BORJA_MOSKV_Buleria_de_Chentsov_OMEGA_720.flp"
     try:
-        sys.path.insert(0, "/Users/borjafernandezangulo/10_PROJECTS/flstudio-mcp")
+        sys.path.insert(0, os.path.expanduser("~/10_PROJECTS/flstudio-mcp"))
         from scripts.flp_multitrack_stem_compiler import compile_multitrack_stems_flp
         print(f"[*] Compilando proyecto FL Studio en: {flp_path}")
         compile_multitrack_stems_flp(

@@ -3,7 +3,7 @@
   "timestamp": "2026-10-12T20:40:00Z",
   "analyzed_targets": {
     "swarm_dj": {
-      "repository_path": "/Users/borjafernandezangulo/10_PROJECTS/swarmdj",
+      "repository_path": "~/10_PROJECTS/swarmdj",
       "exists": true,
       "modules": {
         "agents": {

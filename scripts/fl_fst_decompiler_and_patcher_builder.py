@@ -204,7 +204,7 @@ if __name__ == "__main__":
     print("=== [C5-REAL DEEP REVERSE & AUTOMATION ENGINE INITIALIZATION] ===")
     
     # Test FST Decompiler on sample FST preset if available
-    sample_fst = "/Users/borjafernandezangulo/Documents/Image-Line/Downloads/FL Studio Mobile Factory Data/Synth Presets2/3xOsc/Bells/Bell.fst"
+    sample_fst = os.path.expanduser("~/Documents/Image-Line/Downloads/FL Studio Mobile Factory Data/Synth Presets2/3xOsc/Bells/Bell.fst")
     decompiler = FLBinaryDecompiler(sample_fst)
     res = decompiler.load_and_decompile()
     print("Decompiled Sample FST:", res.get("total_events"), "Events parsed.")

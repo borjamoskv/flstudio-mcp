@@ -10,6 +10,7 @@ Inyección de Humedad / Densidad Ambiental Líquida (Lush Wet Reverb & Delay Spa
 - Target: -12.0 LUFS / -1.0 dBFS True Peak.
 """
 
+import os
 import numpy as np
 import soundfile as sf
 from scipy import signal
@@ -19,8 +20,8 @@ try:
 except ImportError:  # imported as scripts.<module>
     from scripts.audio_headroom import limit_audio
 
-INPUT_PATH = '/Users/borjafernandezangulo/99_CUARENTENA_TERMICA/25_BOCETOS/audio/01_borja_moskv_releases/reworks_and_edits/Borja Moskv - Bicho Raro.wav'
-OUTPUT_PATH = '/Users/borjafernandezangulo/99_CUARENTENA_TERMICA/25_BOCETOS/audio/01_borja_moskv_releases/reworks_and_edits/Borja Moskv - Bicho Raro (WET BICEP EDIT).wav'
+INPUT_PATH = os.path.expanduser('~/99_CUARENTENA_TERMICA/25_BOCETOS/audio/01_borja_moskv_releases/reworks_and_edits/Borja Moskv - Bicho Raro.wav')
+OUTPUT_PATH = os.path.expanduser('~/99_CUARENTENA_TERMICA/25_BOCETOS/audio/01_borja_moskv_releases/reworks_and_edits/Borja Moskv - Bicho Raro (WET BICEP EDIT).wav')
 
 def soft_clipper(x, threshold=0.85):
     abs_x = np.abs(x)

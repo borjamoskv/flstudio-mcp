@@ -182,17 +182,17 @@ compile_events(t_micro, micro_events, 6)
 for t in [t_kick, t_bass, t_snare, t_hats, t_rhodes, t_arp, t_micro, t_vox]:
     mid.tracks.append(t)
 
-multitrack_path = "/Users/borjafernandezangulo/10_PROJECTS/flstudio-mcp/samples/Exergia_Orbital_Master_Multitrack.mid"
+multitrack_path = os.path.expanduser("~/10_PROJECTS/flstudio-mcp/samples/Exergia_Orbital_Master_Multitrack.mid")
 mid.save(multitrack_path)
 print(f"✅ Multitrack MIDI SOTA generado: {multitrack_path}")
 
 # Copiar a carpeta brain de la conversación
-shutil.copy(multitrack_path, "/Users/borjafernandezangulo/.gemini/antigravity/brain/2abd2e53-07c2-41f7-92dc-f4b946d2ed4d/Exergia_Orbital_Master_Multitrack.mid")
+shutil.copy(multitrack_path, os.path.expanduser("~/.gemini/antigravity/brain/2abd2e53-07c2-41f7-92dc-f4b946d2ed4d/Exergia_Orbital_Master_Multitrack.mid"))
 
 # 2. INSTALAR ESCALAS SCALA 24-TET / MAKAM EN LA LIBRERÍA DE FL STUDIO
 fl_tuning_dir = os.path.expanduser("~/Documents/Image-Line/FL Studio/Settings/Tuning")
 os.makedirs(fl_tuning_dir, exist_ok=True)
-scl_source = "/Users/borjafernandezangulo/10_PROJECTS/flstudio-mcp/scalings/24tet.scl"
+scl_source = os.path.expanduser("~/10_PROJECTS/flstudio-mcp/scalings/24tet.scl")
 if os.path.isfile(scl_source):
     shutil.copy(scl_source, os.path.join(fl_tuning_dir, "24tet_Orbital_Exergy.scl"))
     print(f"✅ Scala 24-TET instalado en: {fl_tuning_dir}/24tet_Orbital_Exergy.scl")
