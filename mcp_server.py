@@ -14,30 +14,48 @@ Aligned with:
 - Live AppleScript Window & Export Automation
 """
 
-import sys
-import json
-import os
-import time
 import ast
+import contextlib
+import functools
+import inspect
+import json
+import logging
 import math
+import os
 import struct
 import subprocess
-import logging
+import sys
+import time
 from pathlib import Path
-from typing import List, Dict, Optional, Any, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import mido
 from mcp.server.fastmcp import FastMCP
 
+import antigravity_protocol as proto
+from antigravity_bridge import CommandResult, get_bridge
+from antigravity_security import (
+    Capability,
+    PathGuard,
+    SecurityError,
+    deploy_enabled,
+    validate_choice,
+    validate_filename,
+    validate_float,
+    validate_int,
+)
+from antigravity_truth import Status, classify_result, tag, verify_artifacts
+
 # ═══════════════════════════════════════════════════════════════
-# Paths & Invariants
+# Paths & Invariants  (no filesystem side effects at import time)
 # ═══════════════════════════════════════════════════════════════
 BASE_DIR = Path(__file__).resolve().parent
 SCRIPTS_DIR = BASE_DIR / "scripts"
 SCALINGS_DIR = BASE_DIR / "scalings"
 SAMPLES_DIR = BASE_DIR / "samples"
 
-FL_SETTINGS = Path.home() / "Documents/Image-Line/FL Studio/Settings"
+FL_USER_DIR = Path.home() / "Documents/Image-Line"
+FL_SETTINGS = FL_USER_DIR / "FL Studio/Settings"
 FL_PIANOROLL = FL_SETTINGS / "Piano roll scripts"
 FL_HARDWARE = FL_SETTINGS / "Hardware"
 FL_TUNING = FL_SETTINGS / "Tuning"
@@ -47,8 +65,7 @@ SKILLS_EXAMPLES = SKILLS_DIR / "examples"
 SKILLS_SCRIPTS = SKILLS_DIR / "scripts"
 
 MUSIC_DIR = Path.home() / "Music"
-MUSIC_BOUNCES_DIR = MUSIC_DIR / "FL Studio Bounces"
-MUSIC_BOUNCES_DIR.mkdir(parents=True, exist_ok=True)
+MUSIC_BOUNCES_DIR = Path(os.environ.get("ANTIGRAVITY_BOUNCES_DIR") or (MUSIC_DIR / "FL Studio Bounces")).expanduser()
 
 # Add scripts directory to path for legacy and custom modules
 sys.path.insert(0, str(SCRIPTS_DIR))
@@ -69,24 +86,177 @@ logger = logging.getLogger("FLStudio-MCP")
 # Initialize FastMCP Server
 # ═══════════════════════════════════════════════════════════════
 mcp = FastMCP("FLStudio-MCP-Bridge")
-VERSION = "21.0-HYPER-SPATIAL-CONTINUUM"
+VERSION = "22.0-REALITY-HARDENED"
 
 
+# ═══════════════════════════════════════════════════════════════
+# Security boundary: every path-like tool argument goes through PathGuard
+# ═══════════════════════════════════════════════════════════════
+def path_guard() -> PathGuard:
+    return PathGuard.from_environment(
+        bounces_dir=MUSIC_BOUNCES_DIR,
+        repo_dir=BASE_DIR,
+        fl_user_dir=FL_USER_DIR,
+        fl_pianoroll_dir=FL_PIANOROLL,
+        fl_tuning_dir=FL_TUNING,
+    )
 
 
-# Global MIDI Port Connection
-_outport = None
+AUDIO_IN = (".wav", ".flac", ".aif", ".aiff")
+# parameter name -> (kind, allowed suffixes). Unknown path-like names fail closed
+# at import time (see _PATHLIKE_HINTS), so a new tool cannot bypass the guard.
+PATH_PARAMS: Dict[str, Tuple[str, Tuple[str, ...]]] = {
+    "file_path": ("read_file", ()),
+    "input_wav": ("read_file", AUDIO_IN),
+    "wav_path": ("read_file", AUDIO_IN),
+    "stem_a_path": ("read_file", AUDIO_IN),
+    "stem_b_path": ("read_file", AUDIO_IN),
+    "carrier_wav": ("read_file", AUDIO_IN),
+    "modulator_wav": ("read_file", AUDIO_IN),
+    "reference_wav": ("read_file", AUDIO_IN),
+    "resonance_source_wav": ("read_file", AUDIO_IN),
+    "secondary_wav": ("read_file", AUDIO_IN),
+    "input_fsc": ("read_file", (".fsc",)),
+    "stems_dir": ("read_dir", ()),
+    "tracks_dir": ("read_dir", ()),
+    "plugins_root": ("read_dir", ()),
+    "real_io_evidence_dir": ("read_dir", ()),
+    "output_wav": ("write_file", (".wav",)),
+    "output_fsc": ("write_file", (".fsc",)),
+    "output_json": ("write_file", (".json",)),
+    "output_midi": ("write_file", (".mid", ".midi")),
+    "output_flp": ("write_file", (".flp",)),
+    "output_path": ("write_file", (".fsc", ".flp")),
+    "output_dir": ("write_dir", ()),
+    "evidence_dir": ("write_dir_absent", ()),
+}
+_PATHLIKE_HINTS = ("path", "_dir", "_wav", "_fsc", "_json", "_midi", "_flp", "_root", "file")
+_NOT_PATHS = {"room_profile", "window_name", "track_name", "script_name", "plugin_name", "follow_symlinks",
+              "execute_midi", "send_live_midi", "compile_midi", "compile_flp", "pitch_midi",
+              "write_artifacts", "root_pitch", "key_root_hz"}
 
-def get_midi_port():
-    """Lazily opens a virtual CoreMIDI port. Returns None on failure."""
-    global _outport
-    if _outport is None:
+
+def _guard_arguments(fn_name: str, bound: inspect.BoundArguments) -> List[Path]:
+    """Validate/canonicalise path arguments in place. Returns reserved outputs."""
+    guard = path_guard()
+    reserved: List[Path] = []
+    for name, value in list(bound.arguments.items()):
+        spec = PATH_PARAMS.get(name)
+        if spec is None or value is None:
+            continue
+        kind, suffixes = spec
+        if kind == "read_file":
+            bound.arguments[name] = str(guard.check_read(value, suffixes=suffixes))
+        elif kind == "read_dir":
+            bound.arguments[name] = str(guard.check_read(value, want_dir=True))
+        elif kind == "write_file":
+            p = guard.reserve_output_file(value, suffixes=suffixes)
+            reserved.append(p)
+            bound.arguments[name] = str(p)
+        elif kind == "write_dir":
+            p = guard.reserve_output_dir(value)
+            reserved.append(p)
+            bound.arguments[name] = str(p)
+        elif kind == "write_dir_absent":
+            # Containment + no symlink hops only; the callee creates it with
+            # exist_ok=False and owns the "never reuse evidence" decision.
+            root, rel, leaf = guard._split_for_write(value, Capability.WRITE)
+            if os.path.isdir(root.joinpath(*rel)):
+                os.close(guard._open_parent_nofollow(root, rel, create=False))
+            bound.arguments[name] = str(root.joinpath(*rel, leaf))
+    return reserved
+
+
+def _guarded(fn):
+    sig = inspect.signature(fn)
+    for pname in sig.parameters:
+        if pname not in PATH_PARAMS and pname not in _NOT_PATHS and any(h in pname for h in _PATHLIKE_HINTS):
+            raise RuntimeError(f"{fn.__name__}.{pname} looks like a path but has no PathGuard policy")
+
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        bound = sig.bind(*args, **kwargs)
+        MUSIC_BOUNCES_DIR.mkdir(parents=True, exist_ok=True)  # at call time, never at import
         try:
-            _outport = mido.open_output("Antigravity MCP Out", virtual=True)
-            logger.info("Established virtual CoreMIDI port 'Antigravity MCP Out'")
-        except Exception as e:
-            logger.error("Failed to establish CoreMIDI port: %s", e)
-    return _outport
+            reserved = _guard_arguments(fn.__name__, bound)
+        except SecurityError as e:
+            logger.warning("SECURITY %s rejected: %s", fn.__name__, e)
+            msg = f"security boundary: {e}"
+            if sig.return_annotation in (str, "str"):
+                return tag(Status.BLOCKED, msg)
+            return {"status": Status.BLOCKED.value, "security_boundary": True, "error": msg}
+        try:
+            # stdout is the MCP stdio channel: legacy scripts print() progress,
+            # which would corrupt JSON-RPC framing. Route it to stderr.
+            with contextlib.redirect_stdout(sys.stderr):
+                return fn(*bound.args, **bound.kwargs)
+        finally:
+            for p in reserved:
+                PathGuard.release_if_empty(p)
+
+    return wrapper
+
+
+_fastmcp_tool = mcp.tool
+
+
+def _tool(*dargs, **dkwargs):
+    register = _fastmcp_tool(*dargs, **dkwargs)
+
+    def deco(fn):
+        g = _guarded(fn)
+        register(g)
+        return g
+
+    return deco
+
+
+mcp.tool = _tool  # every @mcp.tool() below is wrapped by the guard
+
+
+# ═══════════════════════════════════════════════════════════════
+# FL bridge helpers
+# ═══════════════════════════════════════════════════════════════
+def get_midi_port():
+    """Compatibility shim: returns the (reconnecting) bridge port or None."""
+    return get_bridge().port()
+
+
+def _result_text(res: CommandResult, what: str) -> str:
+    rb = res.ack.get("readback") if res.ack else None
+    suffix = f" (request {res.request_id}"
+    suffix += f", read-back {json.dumps(rb, sort_keys=True)})" if rb is not None else ")"
+    if res.ok:
+        host = " [simulated FL host — not evidence of real integration]" if res.status is Status.SIMULATED else ""
+        return tag(res.status, f"{what}{suffix}{host}")
+    return tag(res.status, f"{what} NOT verified: {res.detail}{suffix}")
+
+
+def _invalid(msg: str) -> str:
+    return tag(Status.FAIL, f"invalid argument: {msg}")
+
+
+def _track(track_id) -> int:
+    return validate_int(track_id, 0, 126, "track_id")
+
+
+@mcp.tool()
+def fl_handshake() -> Dict[str, Any]:
+    """
+    Bidirectional handshake with the FL Studio controller script. Returns the
+    real FL version (ui.getVersion), the scripting API version
+    (general.getVersion) and the script version, read from FL itself.
+    """
+    b = get_bridge()
+    res = b.hello()
+    return {
+        "status": res.status.value,
+        "detail": res.detail,
+        "session": f"{b.session_id:07x}",
+        "request_id": res.request_id,
+        "handshake": b.handshake,
+        "port_error": b.last_error,
+    }
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -100,12 +270,17 @@ def fl_health_check() -> str:
     """
     report_lines = ["═══ FL Studio MCP SOTA Health Check (v9.0) ═══"]
 
-    # 1. CoreMIDI Port
+    # 1. CoreMIDI Port + FL handshake (a port alone proves nothing about FL)
     port = get_midi_port()
     if port:
         report_lines.append("✅ CoreMIDI Port: ACTIVE ('Antigravity MCP Out')")
     else:
-        report_lines.append("❌ CoreMIDI Port: OFFLINE")
+        report_lines.append(f"❌ CoreMIDI Port: OFFLINE ({get_bridge().last_error})")
+    hs = get_bridge().hello(timeout=1.0) if port else None
+    if hs is not None and hs.ok:
+        report_lines.append(f"✅ FL Handshake: {hs.status.value} {get_bridge().handshake}")
+    else:
+        report_lines.append(f"❌ FL Handshake: {hs.status.value if hs else 'BLOCKED'} — {hs.detail if hs else 'no port'}")
 
     # 2. FL Studio Application
     fl_apps = [
@@ -114,7 +289,7 @@ def fl_health_check() -> str:
         Path("/Applications/FL Studio 24.app"),
         Path("/Applications/FL Studio 21.app"),
     ]
-    found_app = next((app for app in fl_apps if app.exists()), None)
+    found_app = next((app for app in fl_apps if app.exists()), None)  # see also _find_fl_app
     if found_app:
         report_lines.append(f"✅ FL Studio App: INSTALLED ({found_app})")
     else:
@@ -150,275 +325,209 @@ def fl_health_check() -> str:
     return report
 
 
+
+
 # ═══════════════════════════════════════════════════════════════
-# 2. TRANSPORT & MASTER DAW CONTROLS
+# 2. TRANSPORT & MASTER DAW CONTROLS  (SysEx + ACK + read-back)
 # ═══════════════════════════════════════════════════════════════
 @mcp.tool()
 def fl_transport_control(action: str) -> str:
     """
-    Executes transport actions in FL Studio:
+    Executes transport actions in FL Studio and verifies them by read-back:
     'play', 'pause', 'stop', 'record', 'loop', 'metronome', 'undo', 'redo', 'save'.
+    Returns '[PASS_VERIFIED] ...' only when FL confirms the new state.
     """
-    port = get_midi_port()
-    if not port:
-        return "Error: Could not open MIDI port."
-
-    action_map = {
-        'play': (10, 127),
-        'pause': (10, 0),
-        'stop': (11, 127),
-        'record': (12, 127),
-        'loop': (13, 127),
-        'metronome': (14, 127),
-        'undo': (16, 127),
-        'redo': (17, 127),
-        'save': (19, 127),
-    }
-    act_lower = action.lower()
-    if act_lower not in action_map:
-        return f"Invalid action '{action}'. Valid actions: {list(action_map.keys())}"
-
-    cc_num, val = action_map[act_lower]
-    # Sends on MIDI Channel 16 (0-indexed 15) to device_Antigravity_MCP.py
-    port.send(mido.Message('control_change', channel=15, control=cc_num, value=val))
-    logger.info("Transport → %s (CC%d: %d)", action.upper(), cc_num, val)
-    return f"Transport action '{action.upper()}' executed successfully in FL Studio."
+    act = str(action).lower()
+    valid = list(proto.TRANSPORT_ACTIONS) + list(proto.UNDO_ACTIONS)
+    if act not in valid:
+        return f"Invalid action '{action}'. Valid actions: {valid}"
+    b = get_bridge()
+    if act in proto.UNDO_ACTIONS:
+        res = b.command(proto.OP_UNDO, [proto.UNDO_ACTIONS[act]])
+    else:
+        res = b.command(proto.OP_TRANSPORT, [proto.TRANSPORT_ACTIONS[act]])
+    logger.info("Transport %s → %s", act.upper(), res.status.value)
+    return _result_text(res, f"Transport action '{act.upper()}'")
 
 
 @mcp.tool()
 def fl_set_tempo(bpm: float) -> str:
     """
-    Sets the global project tempo (BPM) in FL Studio (range: 60 - 187 BPM).
+    Sets the project tempo (10.0 - 522.0 BPM, 0.001 resolution) and reads it back.
     """
-    port = get_midi_port()
-    if not port:
-        return "Error: Could not open MIDI port."
-
-    bpm_int = max(60, min(187, int(round(bpm))))
-    val = bpm_int - 60
-    # Sends on MIDI Channel 16 (0-indexed 15), CC 15
-    port.send(mido.Message('control_change', channel=15, control=15, value=val))
-    logger.info("Tempo set to %d BPM", bpm_int)
-    return f"FL Studio project tempo set to {bpm_int} BPM."
+    try:
+        bpm = validate_float(bpm, 10.0, 522.0, "bpm")
+    except SecurityError as e:
+        return _invalid(str(e))
+    res = get_bridge().command(proto.OP_TEMPO, proto.enc_u(int(round(bpm * 1000)), 3))
+    shown = f"{bpm:g}"
+    return _result_text(res, f"FL Studio project tempo set to {shown} BPM")
 
 
 # ═══════════════════════════════════════════════════════════════
-# 3. MIXER CONTROLS (125 TRACKS)
+# 3. MIXER CONTROLS
 # ═══════════════════════════════════════════════════════════════
 @mcp.tool()
-def fl_set_mixer_volume(track_id: int, volume: float) -> str:
+def fl_set_mixer_volume(track_id: int, volume: Optional[float] = None, volume_db: Optional[float] = None) -> str:
     """
-    Sets volume for a mixer track (0 = Master, 1-125 = Tracks).
-    volume: 0.0 (silent) to 1.0 (100% / 0dB).
+    Sets a mixer track volume (0 = Master) and reads it back.
+    volume: FL fader position 0.0-1.0 (FL native scale: 0.8 = 0 dB, 1.0 ≈ +5.6 dB).
+    volume_db: target in dB (-100 .. +5.6); FL converts with its own fader curve.
+    Give exactly one of them.
     """
-    port = get_midi_port()
-    if not port:
-        return "Error: Could not open MIDI port."
-
-    track_id = max(0, min(125, int(track_id)))
-    vol_byte = max(0, min(127, int(volume * 127)))
-    # Channel 0 (Ch 1), control = track_id
-    port.send(mido.Message('control_change', channel=0, control=track_id, value=vol_byte))
-    logger.info("Track %d volume → %.2f", track_id, volume)
-    return f"Mixer track {track_id} volume set to {volume:.2f}."
+    try:
+        t = _track(track_id)
+        if (volume is None) == (volume_db is None):
+            raise SecurityError("give exactly one of volume / volume_db")
+        if volume is not None:
+            v = validate_float(volume, 0.0, 1.0, "volume")
+            payload = [*proto.enc_u(t, 2), proto.VOLUME_MODE_FADER, *proto.enc_unit(v)]
+            what = f"Mixer track {t} volume set to {v:.2f}"
+        else:
+            d = validate_float(volume_db, -100.0, 5.6, "volume_db")
+            payload = [*proto.enc_u(t, 2), proto.VOLUME_MODE_DB, *proto.enc_u(int(round((d + 100.0) * 1000)), 3)]
+            what = f"Mixer track {t} volume set to {d:+.2f} dB"
+    except SecurityError as e:
+        return _invalid(str(e))
+    return _result_text(get_bridge().command(proto.OP_MIXER_VOLUME, payload), what)
 
 
 @mcp.tool()
 def fl_set_mixer_pan(track_id: int, pan: float) -> str:
     """
-    Sets stereo pan for a mixer track (0 = Master, 1-125 = Tracks).
-    pan: -1.0 (Full Left) to 0.0 (Center) to +1.0 (Full Right).
+    Sets stereo pan for a mixer track (0 = Master): -1.0 left, 0.0 centre, +1.0 right.
     """
-    port = get_midi_port()
-    if not port:
-        return "Error: Could not open MIDI port."
+    try:
+        t, p = _track(track_id), validate_float(pan, -1.0, 1.0, "pan")
+    except SecurityError as e:
+        return _invalid(str(e))
+    res = get_bridge().command(proto.OP_MIXER_PAN, [*proto.enc_u(t, 2), *proto.enc_signed_unit(p)])
+    return _result_text(res, f"Mixer track {t} panning set to {p:+.2f}")
 
-    track_id = max(0, min(125, int(track_id)))
-    pan_byte = max(0, min(127, int((pan + 1.0) * 63.5)))
-    # Channel 1 (Ch 2), control = track_id
-    port.send(mido.Message('control_change', channel=1, control=track_id, value=pan_byte))
-    logger.info("Track %d pan → %+.2f", track_id, pan)
-    return f"Mixer track {track_id} panning set to {pan:+.2f}."
+
+def _mixer_bool(op: int, track_id, on: bool, label_on: str, label_off: str) -> str:
+    try:
+        t = _track(track_id)
+    except SecurityError as e:
+        return _invalid(str(e))
+    res = get_bridge().command(op, [*proto.enc_u(t, 2), 1 if on else 0])
+    return _result_text(res, f"Mixer track {t} {label_on if on else label_off}")
 
 
 @mcp.tool()
 def fl_mute_track(track_id: int, mute: bool) -> str:
-    """Mutes or unmutes a mixer track (0-125)."""
-    port = get_midi_port()
-    if not port:
-        return "Error: Could not open MIDI port."
-
-    track_id = max(0, min(125, int(track_id)))
-    val = 127 if mute else 0
-    # Channel 2 (Ch 3), control = track_id
-    port.send(mido.Message('control_change', channel=2, control=track_id, value=val))
-    status = "Muted" if mute else "Unmuted"
-    logger.info("Track %d %s", track_id, status)
-    return f"Mixer track {track_id} {status}."
+    """Mutes or unmutes a mixer track and verifies with mixer.isTrackMuted."""
+    return _mixer_bool(proto.OP_MIXER_MUTE, track_id, bool(mute), "Muted", "Unmuted")
 
 
 @mcp.tool()
 def fl_solo_track(track_id: int, solo: bool) -> str:
-    """Solos or unsolos a mixer track (0-125)."""
-    port = get_midi_port()
-    if not port:
-        return "Error: Could not open MIDI port."
-
-    track_id = max(0, min(125, int(track_id)))
-    val = 127 if solo else 0
-    # Channel 3 (Ch 4), control = track_id
-    port.send(mido.Message('control_change', channel=3, control=track_id, value=val))
-    status = "Soloed" if solo else "Unsoloed"
-    logger.info("Track %d %s", track_id, status)
-    return f"Mixer track {track_id} {status}."
+    """Solos or unsolos a mixer track and verifies with mixer.isTrackSolo."""
+    return _mixer_bool(proto.OP_MIXER_SOLO, track_id, bool(solo), "Soloed", "Unsoloed")
 
 
 @mcp.tool()
 def fl_set_mixer_stereo_separation(track_id: int, separation: float) -> str:
     """
-    Sets stereo separation for mixer track_id (-1.0 = 100% Mono/Merged, 0.0 = Normal, +1.0 = 100% Wide).
+    Sets stereo separation (-1.0 = 100% centred/mono, 0.0 = normal, +1.0 = 100% separated)
+    via mixer.setTrackStereoSep and reads it back.
     """
-    port = get_midi_port()
-    if not port:
-        return "Error: Could not open MIDI port."
-
-    track_id = max(0, min(125, int(track_id)))
-    sep_byte = max(0, min(127, int((separation + 1.0) * 63.5)))
-    # Channel 4 (Ch 5), control = track_id
-    port.send(mido.Message('control_change', channel=4, control=track_id, value=sep_byte))
-    logger.info("Track %d stereo separation → %+.2f", track_id, separation)
-    return f"Track {track_id} stereo separation set to {separation:+.2f}."
+    try:
+        t, s = _track(track_id), validate_float(separation, -1.0, 1.0, "separation")
+    except SecurityError as e:
+        return _invalid(str(e))
+    res = get_bridge().command(proto.OP_MIXER_STEREO_SEP, [*proto.enc_u(t, 2), *proto.enc_signed_unit(s)])
+    return _result_text(res, f"Track {t} stereo separation set to {s:+.2f}")
 
 
 @mcp.tool()
-def fl_setup_sidechain(source_track: int, target_track: int) -> str:
+def fl_read_daw_state() -> Dict[str, Any]:
     """
-    Routes source_track as a sidechain send into target_track in FL Studio.
-    Sends direct sidechain signal via Hardware Controller Channel 9 (mid_chan 8)
-    and fallback Channel 16 CC 18.
+    Reads tempo, transport, project title, changed flag and mixer/channel counts
+    directly from FL Studio through the controller script (request/ACK).
     """
-    port = get_midi_port()
-    if not port:
-        return "Error: Could not open MIDI port."
+    res = get_bridge().command(proto.OP_READ_STATE, [])
+    out: Dict[str, Any] = {"status": res.status.value, "detail": res.detail, "request_id": res.request_id}
+    if res.ack:
+        out["state"] = res.ack.get("readback")
+    return out
 
-    src = max(0, min(125, int(source_track)))
-    dst = max(0, min(125, int(target_track)))
 
-    # Direct routing on Channel 8: CC = source_track, value = target_track
-    port.send(mido.Message('control_change', channel=8, control=src, value=dst))
-    # Legacy fallback on Channel 15, CC 18
-    port.send(mido.Message('control_change', channel=15, control=18, value=dst))
-
-    logger.info("Sidechain routed: Track %02d ===> Track %02d", src, dst)
-    return f"Sidechain routed: Track {src:02d} ===> Track {dst:02d}."
+@mcp.tool()
+def fl_setup_sidechain(source_track: int, target_track: int, enabled: bool = True) -> str:
+    """
+    Creates a mixer route source_track -> target_track (mixer.setRouteTo) and
+    verifies, by diffing the full routing matrix before/after, that exactly that
+    route changed and nothing else (enabled=False removes it the same way).
+    The FL API has no "sidechain-only" route
+    type: to make it duck, pick this source as the sidechain input in the
+    compressor/limiter on target_track (manual step, reported as such).
+    """
+    try:
+        src = validate_int(source_track, 0, 126, "source_track")
+        dst = validate_int(target_track, 0, 126, "target_track")
+        if src == dst:
+            raise SecurityError("source_track and target_track must differ")
+    except SecurityError as e:
+        return _invalid(str(e))
+    res = get_bridge().command(proto.OP_MIXER_ROUTE, [*proto.enc_u(src, 2), *proto.enc_u(dst, 2), 1 if enabled else 0])
+    if not enabled:
+        return _result_text(res, f"Route Track {src:02d} -/-> Track {dst:02d} removed")
+    note = " — manual step: select it as sidechain input in the target's dynamics plugin" if res.ok else ""
+    return _result_text(res, f"Sidechain route Track {src:02d} ===> Track {dst:02d}") + note
 
 
 @mcp.tool()
 def fl_select_mixer_track(track_id: int) -> str:
-    """
-    Selects and focuses a specific mixer track (0 = Master, 1-125 = Tracks) in FL Studio.
-    """
-    port = get_midi_port()
-    if not port:
-        return "Error: Could not open MIDI port."
-
-    t_id = max(0, min(125, int(track_id)))
-    # Channel 9 (mid_chan 9), CC = track_id, value = 0 (select)
-    port.send(mido.Message('control_change', channel=9, control=t_id, value=0))
-    logger.info("Selected mixer track %d", t_id)
-    return f"FL Studio mixer track {t_id} selected."
+    """Selects/focuses a mixer track and verifies with mixer.trackNumber()."""
+    try:
+        t = _track(track_id)
+    except SecurityError as e:
+        return _invalid(str(e))
+    return _result_text(get_bridge().command(proto.OP_MIXER_SELECT, proto.enc_u(t, 2)), f"FL Studio mixer track {t} selected")
 
 
 @mcp.tool()
 def fl_toggle_window(window_name: str) -> str:
     """
-    Toggles or focuses the specified FL Studio window.
-    window_name: 'mixer', 'channel_rack', 'playlist', 'piano_roll', 'browser'.
+    Shows and focuses an FL Studio window via ui.showWindow/ui.setFocused and
+    verifies with ui.getFocused: 'mixer', 'channel_rack', 'playlist', 'piano_roll', 'browser'.
     """
-    port = get_midi_port()
-    w_lower = window_name.lower().replace(" ", "_")
-    w_map = {
-        'mixer': (0, '9'),        # F9
-        'channel_rack': (1, '6'), # F6
-        'playlist': (2, '5'),     # F5
-        'piano_roll': (3, '7'),   # F7
-        'browser': (4, '8')       # Alt+F8
-    }
-    if w_lower not in w_map:
-        return f"Unknown window '{window_name}'. Supported: {list(w_map.keys())}"
-
-    cc_num, fn_key = w_map[w_lower]
-
-    # 1. MIDI Controller UI Command (Channel 10)
-    if port:
-        port.send(mido.Message('control_change', channel=10, control=cc_num, value=127))
-
-    # 2. AppleScript Keystroke Fallback if FL Studio is running
-    try:
-        check_proc = 'tell application "System Events" to (name of processes) contains "OsxFL"'
-        is_running = subprocess.check_output(["osascript", "-e", check_proc], text=True).strip() == "true"
-        if is_running:
-            if w_lower == 'browser':
-                script = 'tell application "System Events" to tell process "OsxFL" to key code 100 using option down'
-            else:
-                key_codes = {'5': 96, '6': 97, '7': 98, '9': 101}
-                kc = key_codes.get(fn_key, 101)
-                script = f'tell application "System Events" to tell process "OsxFL" to key code {kc}'
-            subprocess.run(["osascript", "-e", script], check=False)
-    except Exception as e:
-        logger.debug("AppleScript window toggle notice: %s", e)
-
-    logger.info("Window focus requested: %s", w_lower)
-    return f"FL Studio window '{w_lower}' focus/toggle executed."
-
+    w = str(window_name).lower().replace(" ", "_")
+    if w not in proto.WINDOW_IDS:
+        return f"Unknown window '{window_name}'. Supported: {list(proto.WINDOW_IDS)}"
+    res = get_bridge().command(proto.OP_WINDOW, [proto.WINDOW_IDS[w]])
+    return _result_text(res, f"FL Studio window '{w}' focus")
 
 
 # ═══════════════════════════════════════════════════════════════
 # 4. CHANNEL RACK & TIMELINE NAVIGATION
 # ═══════════════════════════════════════════════════════════════
 @mcp.tool()
-def fl_channel_rack_control(channel_index: int, action: str = "select") -> str:
+def fl_channel_rack_control(channel_index: int, action: str = "select", value: bool = True) -> str:
     """
-    Controls FL Studio Channel Rack.
-    channel_index: 0 to 15.
-    action: 'select' (focuses channel), 'mute' (mutes channel), 'solo' (solos channel).
+    Channel Rack control with read-back. channel_index: 0 .. channelCount-1 (checked in FL).
+    action: 'select', 'mute' (value=True mutes), 'solo' (value=True solos; idempotent).
     """
-    port = get_midi_port()
-    if not port:
-        return "Error: Could not open MIDI port."
-
-    c_idx = max(0, min(15, int(channel_index)))
-    if action == "select":
-        cc_num = c_idx
-    elif action == "mute":
-        cc_num = 16 + c_idx
-    elif action == "solo":
-        cc_num = 32 + c_idx
-    else:
-        return f"Unknown action '{action}'. Choose from 'select', 'mute', 'solo'."
-
-    port.send(mido.Message('control_change', channel=6, control=cc_num, value=127))
-    logger.info("Channel Rack %d → %s", c_idx, action)
-    return f"Channel {c_idx} {action} executed."
+    try:
+        c = validate_int(channel_index, 0, 16383, "channel_index")
+        a = validate_choice(action, proto.CHANNEL_ACTIONS, "action")
+    except SecurityError as e:
+        return f"Unknown action '{action}'. Choose from {list(proto.CHANNEL_ACTIONS)}." if "action" in str(e) else _invalid(str(e))
+    res = get_bridge().command(proto.OP_CHANNEL, [*proto.enc_u(c, 2), proto.CHANNEL_ACTIONS[a], 1 if value else 0])
+    return _result_text(res, f"Channel {c} {a}")
 
 
 @mcp.tool()
 def fl_marker_navigation(action: str) -> str:
     """
-    Timeline navigation:
-    action: 'prev' (previous marker), 'next' (next marker), 'toggle_song_mode' (toggle Pattern vs Song).
+    Timeline navigation verified by song position / loop mode read-back:
+    'prev', 'next' (arrangement.jumpToMarker), 'toggle_song_mode'.
     """
-    port = get_midi_port()
-    if not port:
-        return "Error: Could not open MIDI port."
-
-    act_map = {'prev': 1, 'next': 2, 'toggle_song_mode': 3}
-    if action not in act_map:
-        return f"Invalid action '{action}'. Valid actions: {list(act_map.keys())}"
-
-    port.send(mido.Message('control_change', channel=7, control=act_map[action], value=127))
-    logger.info("Marker Navigation → %s", action)
-    return f"Timeline marker navigation '{action}' executed."
+    if action not in proto.MARKER_ACTIONS:
+        return f"Invalid action '{action}'. Valid actions: {list(proto.MARKER_ACTIONS)}"
+    res = get_bridge().command(proto.OP_MARKER, [proto.MARKER_ACTIONS[action]])
+    return _result_text(res, f"Timeline marker navigation '{action}'")
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -467,10 +576,6 @@ def fl_apply_exergic_mixer_matrix() -> str:
     Configures volume faders, panning, stereo field width, and sidechain ducking routes
     across Tracks 1-7 via CoreMIDI virtual bus.
     """
-    port = get_midi_port()
-    if not port:
-        return "Error: Could not open MIDI port."
-
     matrix = [
         {"track": 1, "name": "Maceo Kick DSP", "vol": 0.50, "pan": 0.0, "sep": 1.0},
         {"track": 2, "name": "Minimoog Sub-Bass", "vol": 0.40, "pan": 0.0, "sep": 0.8, "sc_src": 1},
@@ -482,17 +587,34 @@ def fl_apply_exergic_mixer_matrix() -> str:
     ]
 
     applied = []
+    statuses = []
     for item in matrix:
         t_id = item["track"]
-        fl_set_mixer_volume(t_id, item["vol"])
-        fl_set_mixer_pan(t_id, item["pan"])
-        fl_set_mixer_stereo_separation(t_id, item["sep"])
+        steps = [
+            fl_set_mixer_volume(t_id, item["vol"]),
+            fl_set_mixer_pan(t_id, item["pan"]),
+            fl_set_mixer_stereo_separation(t_id, item["sep"]),
+        ]
         if "sc_src" in item:
-            fl_setup_sidechain(item["sc_src"], t_id)
+            steps.append(fl_setup_sidechain(item["sc_src"], t_id))
+        statuses += [classify_result(x)[0] for x in steps]
         applied.append(f"Track {t_id} ({item['name']}): Vol={item['vol']}, Pan={item['pan']:+.2f}, Sep={item['sep']:+.2f}")
+        applied += [f"    {x}" for x in steps]
 
-    logger.info("Applied Exergic Mixer Matrix across %d tracks", len(matrix))
-    return "Successfully applied C5-REAL Exergic Mixer Matrix to FL Studio:\n" + "\n".join(applied)
+    if all(st is Status.PASS_VERIFIED for st in statuses):
+        overall = Status.PASS_VERIFIED
+    elif all(st in (Status.PASS_VERIFIED, Status.SIMULATED) for st in statuses):
+        overall = Status.SIMULATED
+    elif any(st is Status.FAIL for st in statuses):
+        overall = Status.FAIL
+    else:
+        overall = Status.BLOCKED
+    verified = sum(st in (Status.PASS_VERIFIED, Status.SIMULATED) for st in statuses)
+    logger.info("Exergic Mixer Matrix: %s (%d/%d verified)", overall.value, verified, len(statuses))
+    head = (f"Successfully applied C5-REAL Exergic Mixer Matrix to FL Studio ({verified}/{len(statuses)} mutations verified):"
+            if overall in (Status.PASS_VERIFIED, Status.SIMULATED)
+            else f"C5-REAL Exergic Mixer Matrix NOT fully applied ({verified}/{len(statuses)} mutations verified):")
+    return tag(overall, head) + "\n" + "\n".join(applied)
 
 
 @mcp.tool()
@@ -560,27 +682,48 @@ def fl_export_web_audio_hud() -> str:
 
 
 
+FL_APP_CANDIDATES = [
+    Path("/Applications/FL Studio 2026.app"),
+    Path("/Applications/FL Studio 2025.app"),
+    Path("/Applications/FL Studio 24.app"),
+    Path("/Applications/FL Studio 21.app"),
+]
+
+
+def _find_fl_app() -> Optional[Path]:
+    return next((app for app in FL_APP_CANDIDATES if app.exists()), None)
+
+
 @mcp.tool()
 def fl_open_project_or_midi(file_path: str, auto_confirm: bool = True) -> str:
     """
-    Opens an FLP project or imports a MIDI file directly into FL Studio 2025,
-    optionally auto-confirming the import dialog via macOS System Events.
+    Opens an .flp project or imports a .mid file in the installed FL Studio (macOS).
+    file_path must be inside an allowed read root. auto_confirm presses Enter on
+    the import dialog; whether the import happened is NOT verifiable from here,
+    so success is reported as NOT_TESTED, never as confirmed.
     """
-    path = os.path.expanduser(file_path)
-    if not os.path.exists(path):
-        return f"File does not exist: {path}"
-
+    path = Path(file_path)
+    if path.suffix.lower() not in (".flp", ".mid", ".midi"):
+        return tag(Status.FAIL, f"refusing to open {path.name}: only .flp/.mid/.midi")
+    if sys.platform != "darwin":
+        return tag(Status.UNSUPPORTED, "opening files in FL Studio is implemented for macOS only")
+    app = _find_fl_app()
+    if app is None:
+        return tag(Status.BLOCKED, "FL Studio app not found in /Applications")
     try:
-        subprocess.run(["open", "-a", "FL Studio 2025", path], check=True)
-        time.sleep(1.5)
+        subprocess.run(["open", "-a", str(app), str(path)], check=True, timeout=30)
+        rc = None
         if auto_confirm:
+            time.sleep(1.5)
             apple_script = 'tell application "System Events" to tell process "OsxFL" to key code 36'
-            subprocess.run(["osascript", "-e", apple_script], check=False)
-        logger.info("Opened %s in FL Studio 2025", path)
-        return f"Opened '{path}' in FL Studio 2025 with import confirmed."
+            rc = subprocess.run(["osascript", "-e", apple_script], check=False, timeout=10).returncode
+        logger.info("Opened %s in %s", path, app.name)
+        return tag(Status.NOT_TESTED,
+                   f"Asked {app.name} to open '{path}' (open rc=0, confirm keypress rc={rc}); "
+                   "load not verified — check with fl_handshake / fl_get_live_telemetry.")
     except Exception as e:
         logger.error("fl_open_project_or_midi failed: %s", e)
-        return f"Error opening file in FL Studio: {e}"
+        return tag(Status.FAIL, f"Error opening file in FL Studio: {e}")
 
 
 @mcp.tool()
@@ -637,28 +780,55 @@ def fl_generate_air_moon_safari_multitrack(bpm: float = 88.0) -> str:
 # ═══════════════════════════════════════════════════════════════
 # 6. PSYCHOACOUSTICS & XENARMONICS (26 SCALA PROFILES)
 # ═══════════════════════════════════════════════════════════════
+def _scala_systems() -> Dict[str, Any]:
+    from scripts.flstudio_microtonal import MICROTONAL_SYSTEMS
+    return MICROTONAL_SYSTEMS
+
+
 @mcp.tool()
 def fl_generate_scala_tunings(temperament: str = "all") -> str:
     """
-    Generates and installs Scala (.scl) and Keyboard Mapping (.kbm) profiles
-    directly into FL Studio's Settings/Tuning directory with formal octave closure.
-    Available temperaments: 'all', '12-tet', '19-tet', '24-tet', '31-tet', '41-tet',
-    '53-tet', '72-tet', 'werckmeister-3', 'kirnberger-3', 'makam-bayati', 'makam-rast',
-    'makam-hijaz', 'that-bhairav', 'that-yaman', 'just-intonation-5limit', 'bohlen-pierce',
-    'wendy-carlos-alpha', 'locrian-neutral2nd'.
+    Writes Scala (.scl) profiles plus a default A440 keyboard map (.kbm) into FL
+    Studio's Settings/Tuning folder, in-process (no shell). Existing files are
+    never overwritten; they are reported as skipped.
+    temperament: 'all' or one of the systems actually implemented in
+    scripts/flstudio_microtonal.py (e.g. '19tet', '24tet', '31tet',
+    'just_intonation', 'bohlen_pierce', 'makam_bayati', 'makam_rast', 'slendro',
+    'pelog', 'wendy_carlos_alpha', 'partch_43'). '-' and '_' are interchangeable.
     """
-    try:
-        generator_script = SKILLS_SCRIPTS / "scala_generator.py"
-        if not generator_script.exists():
-            generator_script = SCRIPTS_DIR / "scala_generator.py"
-            
-        cmd = f"python3 '{generator_script}' --temperament {temperament} --output-dir '{FL_TUNING}'"
-        subprocess.run(cmd, shell=True, check=True)
-        logger.info("Generated Scala tuning '%s' to %s", temperament, FL_TUNING)
-        return f"Scala tuning profiles for '{temperament}' compiled and deployed to {FL_TUNING}."
-    except Exception as e:
-        logger.error("fl_generate_scala_tunings failed: %s", e)
-        return f"Error generating Scala tunings: {e}"
+    from scripts.flstudio_microtonal import export_scala_kbm_file, export_scala_scl_file
+
+    systems = _scala_systems()
+    norm = str(temperament).strip().lower().replace("-", "_")
+    by_norm = {k.replace("-", "_").lower(): k for k in systems}
+    by_norm.update({k.replace("_", ""): v for k, v in list(by_norm.items())})
+    if norm == "all":
+        names = list(systems)
+    elif norm in by_norm or norm.replace("_", "") in by_norm:
+        names = [by_norm.get(norm) or by_norm[norm.replace("_", "")]]
+    else:
+        return tag(Status.UNSUPPORTED, f"Unknown temperament '{temperament}'. Implemented: {sorted(systems)}")
+
+    guard = path_guard()
+    written, skipped = [], []
+    targets = [(f"{n}.scl", n) for n in names] + [("default_a440.kbm", None)]
+    for fname, sysname in targets:
+        try:
+            out = guard.reserve_output_file(str(FL_TUNING / fname), suffixes=(".scl", ".kbm"))
+        except SecurityError as e:
+            skipped.append(f"{fname}: {e}")
+            continue
+        if sysname is None:
+            export_scala_kbm_file(output_path=str(out), middle_note=60, ref_note=69, ref_freq=440.0)
+        else:
+            export_scala_scl_file(system_name=sysname, output_path=str(out))
+        written.append(str(out))
+    status = Status.PASS_VERIFIED if written and all(Path(p).stat().st_size > 0 for p in written) else (
+        Status.BLOCKED if not written else Status.FAIL)
+    logger.info("Scala tunings: %d written, %d skipped", len(written), len(skipped))
+    return tag(status, f"Scala tunings into {FL_TUNING}: {len(written)} written, {len(skipped)} skipped."
+               + ("\nwritten: " + ", ".join(Path(p).name for p in written) if written else "")
+               + ("\nskipped: " + "; ".join(skipped) if skipped else ""))
 
 
 @mcp.tool()
@@ -694,37 +864,61 @@ def fl_list_piano_roll_scripts() -> str:
     return "\n".join(lines)
 
 
+DEPLOY_MARKER = "# deployed-by: antigravity-mcp"
+
+
 @mcp.tool()
 def fl_deploy_custom_piano_roll_script(script_name: str, code_content: str, overwrite: bool = False) -> str:
     """
-    Validates Python AST and deploys a custom Piano Roll script directly into
-    ~/Documents/Image-Line/FL Studio/Settings/Piano roll scripts/.
-    Requires either createScore() or createDialog() + apply(form).
+    Deploys a Piano Roll script into FL Studio's 'Piano roll scripts' folder.
+
+    PRIVILEGED: the script runs inside FL Studio with the user's rights. The AST
+    check below is a sanity filter, NOT a sandbox. Deployment is disabled unless
+    the operator sets ANTIGRAVITY_ALLOW_SCRIPT_DEPLOY=1.
+    script_name: bare file name [A-Za-z0-9 _.-], '.py'/'.pyscript' added if missing.
+    overwrite=True only replaces scripts previously deployed by this server.
     """
-    if not script_name.endswith((".py", ".pyscript")):
-        script_name += ".py"
-
-    target_path = FL_PIANOROLL / script_name
-    if target_path.exists() and not overwrite:
-        return f"Script already exists at {target_path}. Set overwrite=True to replace."
-
-    # Validate AST
+    name = str(script_name)
+    if not name.endswith((".py", ".pyscript")):
+        name += ".py"
     try:
-        tree = ast.parse(code_content, filename=script_name)
+        validate_filename(name, (".py", ".pyscript"), "script_name")
+    except SecurityError as e:
+        return tag(Status.BLOCKED, f"security boundary: {e}")
+
+    try:
+        tree = ast.parse(code_content, filename=name)
     except SyntaxError as se:
         return f"SyntaxError in script at line {se.lineno}: {se.msg}"
-
     func_names = {node.name for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)}
     has_create_score = "createScore" in func_names
     has_dialog_apply = ("createDialog" in func_names and "apply" in func_names)
     if not (has_create_score or has_dialog_apply):
         return f"Missing required entrypoints: script must define 'createScore()' or 'createDialog()' + 'apply(form)'. Found: {func_names}"
 
-    FL_PIANOROLL.mkdir(parents=True, exist_ok=True)
-    target_path.write_text(code_content, encoding="utf-8")
+    if not deploy_enabled():
+        return tag(Status.BLOCKED, "script deployment is a privileged capability; set "
+                   "ANTIGRAVITY_ALLOW_SCRIPT_DEPLOY=1 for this server to enable it")
+
+    guard = path_guard()
+    target = FL_PIANOROLL / name
+    body = f"{DEPLOY_MARKER}\n{code_content}"
+    try:
+        if overwrite and target.exists():
+            with open(target, encoding="utf-8", errors="replace") as fh:
+                if fh.readline().rstrip("\n") != DEPLOY_MARKER:
+                    return tag(Status.BLOCKED, f"{target} was not deployed by this server; refusing to overwrite")
+            tmp = guard.reserve_output_file(str(FL_PIANOROLL / f".{name}.{os.getpid()}.tmp"), cap=Capability.EXEC)
+            tmp.write_text(body, encoding="utf-8")
+            os.replace(tmp, target)
+        else:
+            out = guard.reserve_output_file(str(target), suffixes=(".py", ".pyscript"), cap=Capability.EXEC)
+            out.write_text(body, encoding="utf-8")
+    except SecurityError as e:
+        return tag(Status.BLOCKED, f"Script already exists or path refused: {e}. Set overwrite=True only for scripts this server deployed.")
     mode = "Interactive Dialog" if has_dialog_apply else "Direct Batch"
-    logger.info("Deployed custom Piano Roll script: %s [%s]", script_name, mode)
-    return f"Successfully deployed '{script_name}' [{mode}] to {target_path}."
+    logger.info("Deployed custom Piano Roll script: %s [%s]", name, mode)
+    return tag(Status.PASS_VERIFIED, f"Successfully deployed '{name}' [{mode}] to {target} ({target.stat().st_size} bytes).")
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -826,38 +1020,37 @@ def fl_decompile_binary_preset(file_path: str) -> Dict[str, Any]:
 @mcp.tool()
 def fl_send_raw_midi(channel: int, message_type: str, data1: int, data2: int = 0) -> str:
     """
-    Sends raw low-latency MIDI event to FL Studio via 'Antigravity MCP Out'.
-    channel: 0 to 15.
-    message_type: 'control_change', 'note_on', 'note_off', 'pitchwheel', 'program_change'.
-    data1: note number, CC number, or pitch bend value (-8192 to 8191).
-    data2: velocity or CC value (0 to 127).
+    Sends one raw MIDI event to 'Antigravity MCP Out' (fire-and-forget: there is
+    no ACK for raw events, so the result is never PASS_VERIFIED).
+    channel: 0-15. message_type: 'control_change', 'note_on', 'note_off', 'pitchwheel', 'program_change'.
+    data1: note / CC (0-127), program (0-127) or pitch (-8192..8191). data2: 0-127.
     """
-    port = get_midi_port()
-    if not port:
-        return "Error: Could not open MIDI port."
-
-    mtype = message_type.lower()
-    chan = max(0, min(15, int(channel)))
-
     try:
-        if mtype == 'control_change':
-            msg = mido.Message('control_change', channel=chan, control=int(data1), value=int(data2))
-        elif mtype == 'note_on':
-            msg = mido.Message('note_on', channel=chan, note=int(data1), velocity=int(data2))
-        elif mtype == 'note_off':
-            msg = mido.Message('note_off', channel=chan, note=int(data1), velocity=int(data2))
-        elif mtype == 'pitchwheel':
-            msg = mido.Message('pitchwheel', channel=chan, pitch=int(data1))
-        elif mtype == 'program_change':
-            msg = mido.Message('program_change', channel=chan, program=int(data1))
+        mtype = validate_choice(str(message_type).lower(),
+                                ["control_change", "note_on", "note_off", "pitchwheel", "program_change"],
+                                "message_type")
+        chan = validate_int(channel, 0, 15, "channel")
+        if mtype == "pitchwheel":
+            d1 = validate_int(data1, -8192, 8191, "data1")
         else:
-            return f"Unsupported message_type '{message_type}'. Use 'control_change', 'note_on', 'note_off', 'pitchwheel', 'program_change'."
+            d1 = validate_int(data1, 0, 127, "data1")
+        d2 = validate_int(data2, 0, 127, "data2")
+    except SecurityError as e:
+        return f"Unsupported or invalid MIDI event: {e}"
 
-        port.send(msg)
-        return f"Sent MIDI {msg} on 'Antigravity MCP Out'."
+    if mtype == "control_change":
+        msg = mido.Message("control_change", channel=chan, control=d1, value=d2)
+    elif mtype in ("note_on", "note_off"):
+        msg = mido.Message(mtype, channel=chan, note=d1, velocity=d2)
+    elif mtype == "pitchwheel":
+        msg = mido.Message("pitchwheel", channel=chan, pitch=d1)
+    else:
+        msg = mido.Message("program_change", channel=chan, program=d1)
+    try:
+        get_bridge().send(msg)
     except Exception as e:
-        logger.error("fl_send_raw_midi error: %s", e)
-        return f"Error sending MIDI: {e}"
+        return tag(Status.BLOCKED, f"MIDI not sent: {e}")
+    return tag(Status.NOT_TESTED, f"Sent MIDI {msg} on 'Antigravity MCP Out' (no ACK for raw events; effect unverified).")
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -933,39 +1126,32 @@ def fl_query_daw_window_state() -> Dict[str, Any]:
 @mcp.tool()
 def fl_get_live_telemetry() -> Dict[str, Any]:
     """
-    Retrieves real-time closed-loop telemetry from FL Studio 2025:
-    Reads live BPM, playback status, song position, focused track, volume/pan,
-    channel count, and hardware connection state.
+    Returns FL Studio telemetry written by the controller script into the private
+    runtime dir (~/.antigravity_mcp, 0700). Accepted only if the file is owned by
+    this user with no group/other permissions, carries THIS server session id
+    and is fresher than 3 s. Otherwise reports BLOCKED and falls back to
+    process inspection, clearly labelled as such.
     """
-    telemetry_file = Path("/tmp/antigravity_fl_telemetry.json")
+    b = get_bridge()
+    status, data, reason = b.read_telemetry()
     now = time.time()
-    
-    # 1. If live telemetry JSON exists and was updated within the last 60 seconds
-    if telemetry_file.exists():
-        try:
-            mtime = telemetry_file.stat().st_mtime
-            age_sec = round(now - mtime, 1)
-            with open(telemetry_file, "r", encoding="utf-8") as f:
-                data = json.load(f)
-            if age_sec < 60.0 and data.get("status") == "LIVE_DAW_CONNECTED":
-                data["telemetry_source"] = "HARDWARE_CONTROLLER_CLOSED_LOOP"
-                data["age_seconds"] = age_sec
-                return data
-        except Exception as e:
-            logger.debug("Error reading live telemetry file: %s", e)
+    if status in (Status.PASS_VERIFIED, Status.SIMULATED):
+        data.update(evidence_status=status.value, telemetry_source="HARDWARE_CONTROLLER_CLOSED_LOOP",
+                    evidence_reason=reason)
+        return data
 
-    # 2. Fallback to AppleScript process inspection
     daw_state = fl_query_daw_window_state()
-    port = get_midi_port()
     return {
         "status": "DAW_ONLINE_NO_CONTROLLER" if daw_state.get("fl_studio_running") else "DAW_OFFLINE",
+        "evidence_status": status.value,
+        "evidence_reason": reason,
         "telemetry_source": "PROCESS_FALLBACK",
         "fl_studio_running": daw_state.get("fl_studio_running", False),
         "is_frontmost": daw_state.get("is_frontmost", False),
         "active_windows": daw_state.get("active_windows", []),
-        "coremidi_bus": "ACTIVE ('Antigravity MCP Out')" if port else "OFFLINE",
+        "midi_port_open": b.port() is not None,
         "timestamp": now,
-        "iso_time": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(now))
+        "iso_time": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(now)),
     }
 
 
@@ -2366,438 +2552,174 @@ def fl_denoise_wavelet_packet_transform(
 # ═══════════════════════════════════════════════════════════════
 
 
+def _preview_wav() -> Path:
+    return MUSIC_BOUNCES_DIR / "Dark_Cyber_Flamenco_Audio_Preview_16Bars.wav"
+
+
+def _probe_cockpit_server():
+    res = fl_start_cockpit_server(8844)
+    time.sleep(0.2)
+    fl_stop_cockpit_server()
+    return res
+
+
+def _probe_causal_dag():
+    from scripts.c5_causal_mixer_dag import CausalMixerDAG
+    return CausalMixerDAG().commit_transaction([{"track": 1, "volume": 0.50}], execute_midi=False)
+
+
+def _probe_shm_ring():
+    from scripts.c5_shm_telemetry_ring import C5SharedMemoryRing
+    ring = C5SharedMemoryRing(create_if_missing=True)
+    ring.write_frame(is_playing=1, bpm=112.0, song_pos=0.0, active_window="mixer")
+    frame = ring.read_frame()
+    if frame.get("bpm") not in (112.0, 112):
+        return {"status": "FAIL", "error": f"SHM round-trip mismatch: {frame}"}
+    return frame
+
+
+def _probe_kernel_watchdog():
+    if sys.platform != "darwin":
+        return tag(Status.UNSUPPORTED, "Mach process inspection is macOS-only")
+    from scripts.c5_fl_watchdog_guard import inspect_fl_process_kernel
+    return inspect_fl_process_kernel()
+
+
+def _probe_daw_query():
+    if sys.platform != "darwin":
+        return tag(Status.UNSUPPORTED, "AppleScript window query is macOS-only")
+    return fl_query_daw_window_state()
+
+
+def _probe_telemetry():
+    status, _data, reason = get_bridge().read_telemetry()
+    return tag(status, reason)
+
+
+SELF_TEST_PROBES = [
+    ("binary_inspector", lambda: fl_inspect_binary_header(str(SAMPLES_DIR / "orbital_kick.wav"))),
+    ("dissonance_calculator", lambda: fl_calculate_sensory_dissonance(440.0, 466.16)),
+    ("bounces_catalog", lambda: fl_catalog_music_bounces()),
+    ("daw_query", _probe_daw_query),
+    ("live_telemetry", _probe_telemetry),
+    ("headless_audio_dsp", lambda: fl_render_headless_audio_preview()),
+    ("spectral_auditor", lambda: fl_analyze_audio_spectrum(str(_preview_wav()))),
+    ("web_audio_hud", lambda: fl_export_web_audio_hud()),
+    ("fsc_score_builder", lambda: fl_generate_fsc_score()),
+    ("transient_slicer", lambda: fl_slice_audio_transients(input_wav=str(_preview_wav()))),
+    ("midi_cc_automation", lambda: fl_generate_midi_cc_automation()),
+    ("sytrus_harmor_presets", lambda: fl_generate_sytrus_microtonal_preset()),
+    ("cockpit_server_lifecycle", _probe_cockpit_server),
+    ("causal_mixer_dag", _probe_causal_dag),
+    ("posix_shm_ring", _probe_shm_ring),
+    ("kernel_watchdog", _probe_kernel_watchdog),
+    ("audio_transcriber", lambda: fl_transcribe_audio_to_score(str(MUSIC_BOUNCES_DIR / "Stems" / "Dark_Cyber_Flamenco_Stems_16Bars" / "03_Rolling_Cyber_Bass.wav"))),
+    ("breakbeat_rearranger", lambda: fl_rearrange_slices_generative(style='bulerias_cyber_drill', bars=2)),
+    ("tui_dashboard", lambda: fl_render_tui_cockpit()),
+    ("microtonal_retuning", lambda: fl_calculate_microtonal_retuning('just_intonation_5limit')),
+    ("flp_project_compiler", lambda: fl_compile_flp_project()),
+    ("psychoacoustic_carver", lambda: fl_carve_psychoacoustic_masking()),
+    ("neuroacoustic_entrainment", lambda: fl_synthesize_neuroacoustic_entrainment(wave_type='gamma_40hz', duration_sec=2.0)),
+    ("ambisonics_bformat_encoder", lambda: fl_encode_ambisonics_bformat(azimuth_deg=45.0, elevation_deg=15.0)),
+    ("binaural_3d_spatializer", lambda: fl_spatialize_binaural_3d(azimuth_deg=30.0, elevation_deg=10.0)),
+    ("hpss_demixer", lambda: fl_separate_harmonic_percussive()),
+    ("playlist_song_arranger", lambda: fl_compile_playlist_arrangement()),
+    ("gain_staging_verifier", lambda: fl_verify_mixer_gain_staging()),
+    ("granular_cloud_synthesizer", lambda: fl_synthesize_granular_cloud(output_duration_sec=2.0)),
+    ("convolution_reverb", lambda: fl_convolve_acoustic_space(room_profile='alhambra_flamenco_cave', wet_mix=0.25)),
+    ("mastering_chain_ebu_r128", lambda: fl_master_audio_ebu_r128()),
+    ("spectral_morph_vocoder", lambda: fl_morph_spectral_cross_synthesis(morph_factor=0.5)),
+    ("spatial_ambisonics_decorrelator", lambda: fl_decorrelate_spatial_ambisonics(diffuse_amount=0.35)),
+    ("causal_groove_humanizer", lambda: fl_humanize_groove_causal(style='bulerias_flamenco', groove_depth=0.5)),
+    ("spectral_match_eq", lambda: fl_calibrate_spectral_match_eq(target_curve='pink_noise_1overf')),
+    ("waveguide_flute", lambda: fl_synthesize_waveguide_flute(pitch_midi=62, duration_sec=1.0)),
+    ("nmf_blind_demixer", lambda: fl_demix_multitrack_nmf_blind(num_components=4, nmf_iterations=10)),
+    ("tonnetz_voice_leading", lambda: fl_optimize_tonnetz_voice_leading(bars=2)),
+    ("wdf_analog_saturator", lambda: fl_saturate_audio_wdf_analog(drive_db=6.0, tube_bias=0.2)),
+    ("spectral_freeze_drone", lambda: fl_synthesize_spectral_freeze_drone(freeze_time_sec=1.5, output_duration_sec=2.0)),
+    ("multiband_transient_shaper", lambda: fl_shape_multiband_transients(high_transient_db=2.0, low_sustain_db=1.0)),
+    ("flp_multitrack_stem_compiler", lambda: fl_compile_multitrack_stems_flp()),
+    ("ism_brir_simulator", lambda: fl_simulate_binaural_room_acoustics(reflection_order=1)),
+    ("shepard_risset_glissando", lambda: fl_synthesize_shepard_risset_glissando(duration_sec=2.0)),
+    ("psychoacoustic_mir", lambda: fl_extract_harmonic_perceptual_features()),
+    ("vocal_tract_modeler", lambda: fl_synthesize_formant_vocal_tract(vowel='A', duration_sec=1.0)),
+    ("fuxian_modal_counterpoint", lambda: fl_compose_algorithmic_modal_counterpoint(cantus_firmus_mode='dorian', bars=12)),
+    ("noise_shaped_dither", lambda: fl_apply_psychoacoustic_noise_shaping_dither(target_bit_depth=16, noise_shaping=True, max_duration_sec=2.0)),
+    ("modal_plate_resonator", lambda: fl_synthesize_modal_plate_resonator(material='bronze', duration_sec=1.5, max_modes=32)),
+    ("homomorphic_cepstrum", lambda: fl_deconvolve_homomorphic_cepstrum(quefrency_cutoff_ms=2.8, max_duration_sec=2.0)),
+    ("multitrack_phase_aligner", lambda: fl_align_multitrack_stems_phase(max_duration_sec=2.0)),
+    ("higher_order_ambisonics_hoa3", lambda: fl_encode_higher_order_ambisonics_hoa3(azimuth_deg=45.0, elevation_deg=15.0, max_duration_sec=2.0)),
+    ("chaotic_attractor_oscillator", lambda: fl_synthesize_chaotic_attractor_oscillator(attractor_type='duffing', duration_sec=1.5)),
+    ("volterra_analog_saturator", lambda: fl_saturate_volterra_kernel_analog(drive_db=4.0, max_duration_sec=2.0)),
+    ("wavelet_packet_denoiser", lambda: fl_denoise_wavelet_packet_transform(levels=3, max_duration_sec=2.0)),
+]
+
+MANDATORY_SUBSYSTEMS = ("midi_port", "fl_bridge_handshake", "live_telemetry")
+
+
+def _run_probe(fn) -> Dict[str, Any]:
+    t0 = time.perf_counter()
+    try:
+        res = fn()
+    except Exception as e:
+        return {"status": Status.FAIL.value, "detail": f"{type(e).__name__}: {e}",
+                "elapsed_ms": round((time.perf_counter() - t0) * 1000, 1)}
+    status, detail = classify_result(res)
+    entry: Dict[str, Any] = {"status": status.value, "detail": detail}
+    if status is Status.PASS_VERIFIED:
+        art_status, evidence = verify_artifacts(res)
+        if evidence:
+            entry["artifacts"] = evidence
+        if art_status is not Status.PASS_VERIFIED:
+            entry["status"] = art_status.value
+            entry["detail"] = "artifact evidence failed: " + "; ".join(
+                f"{Path(e['file']).name}: {e.get('reason')}" for e in evidence if e.get("status") != "PASS_VERIFIED")
+    entry["elapsed_ms"] = round((time.perf_counter() - t0) * 1000, 1)
+    return entry
+
+
 @mcp.tool()
 def fl_run_self_test() -> Dict[str, Any]:
     """
-    Executes a comprehensive system-wide self-test across all MCP capabilities:
-    CoreMIDI port, AppleScript DAW query, binary parser, dissonance calculator,
-    piano roll scripts, live telemetry, bounce asset verification, kernel watchdog,
-    cognitive transcription/retuning, and autopoietic FLP compilation.
+    System self-test with canonical evidence states per subsystem
+    (PASS_VERIFIED / FAIL / BLOCKED / UNSUPPORTED / SIMULATED / NOT_TESTED).
+    A probe passes only with evidence: no exception AND no returned error AND
+    every claimed artifact exists, is non-empty and (for audio) passes the
+    clipping/true-peak audit. overall_status is ALL_SYSTEMS_GO only when every
+    mandatory subsystem (MIDI port, FL handshake, live telemetry) is
+    PASS_VERIFIED and nothing failed; a simulated FL host yields SIMULATED.
     """
-    results = {
+    results: Dict[str, Any] = {
         "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
-        "version": "21.0-HYPER-SPATIAL-CONTINUUM",
-        "tests": {}
+        "version": VERSION,
+        "tests": {},
     }
+    bridge = get_bridge()
+    port = bridge.port()
+    results["tests"]["midi_port"] = (
+        {"status": Status.PASS_VERIFIED.value, "detail": "virtual/named MIDI port open"} if port
+        else {"status": Status.BLOCKED.value, "detail": f"no MIDI port: {bridge.last_error}"})
+    hs = bridge.hello()
+    results["tests"]["fl_bridge_handshake"] = {"status": hs.status.value, "detail": hs.detail,
+                                               "handshake": bridge.handshake}
+    for key, fn in SELF_TEST_PROBES:
+        results["tests"][key] = _run_probe(fn)
 
-    # Test 1: CoreMIDI
-    port = get_midi_port()
-    results["tests"]["coremidi_port"] = "ONLINE" if port else "OFFLINE"
-
-    # Test 2: Binary Inspection
-    try:
-        test_wav = SAMPLES_DIR / "orbital_kick.wav"
-        if test_wav.exists():
-            hdr = fl_inspect_binary_header(str(test_wav))
-            results["tests"]["binary_inspector"] = f"PASSED ({hdr.get('audio_format')}, {hdr.get('sample_rate_hz')}Hz)"
-        else:
-            results["tests"]["binary_inspector"] = "SKIPPED (test file not found)"
-    except Exception as e:
-        results["tests"]["binary_inspector"] = f"FAILED: {e}"
-
-    # Test 3: Sensory Dissonance
-    try:
-        diss = fl_calculate_sensory_dissonance(440.0, 466.16)
-        results["tests"]["dissonance_calculator"] = f"PASSED ({diss})"
-    except Exception as e:
-        results["tests"]["dissonance_calculator"] = f"FAILED: {e}"
-
-    # Test 4: Bounces Catalog
-    try:
-        cat = fl_catalog_music_bounces()
-        results["tests"]["bounces_catalog"] = f"PASSED ({cat.get('total_files', 0)} files indexed)"
-    except Exception as e:
-        results["tests"]["bounces_catalog"] = f"FAILED: {e}"
-
-    # Test 5: DAW Window State
-    try:
-        daw = fl_query_daw_window_state()
-        results["tests"]["daw_query"] = "PASSED" if "fl_studio_running" in daw else f"FAILED: {daw}"
-    except Exception as e:
-        results["tests"]["daw_query"] = f"FAILED: {e}"
-
-    # Test 6: Live Telemetry
-    try:
-        telem = fl_get_live_telemetry()
-        results["tests"]["live_telemetry"] = f"PASSED ({telem.get('status')})"
-    except Exception as e:
-        results["tests"]["live_telemetry"] = f"FAILED: {e}"
-
-    # Test 7: Headless Synthesizer
-    try:
-        preview_wav = MUSIC_BOUNCES_DIR / "Dark_Cyber_Flamenco_Audio_Preview_16Bars.wav"
-        if not preview_wav.exists():
-            fl_render_headless_audio_preview()
-        results["tests"]["headless_audio_dsp"] = f"PASSED ({preview_wav.stat().st_size / 1024:.1f} KB)"
-    except Exception as e:
-        results["tests"]["headless_audio_dsp"] = f"FAILED: {e}"
-
-    # Test 8: Spectral Audio Quality Auditor
-    try:
-        preview_wav = MUSIC_BOUNCES_DIR / "Dark_Cyber_Flamenco_Audio_Preview_16Bars.wav"
-        spec = fl_analyze_audio_spectrum(str(preview_wav))
-        results["tests"]["spectral_auditor"] = f"PASSED (Crest={spec.get('metrics', {}).get('crest_factor_db')}dB, Exergy={spec.get('exergy_rating_21000')})"
-    except Exception as e:
-        results["tests"]["spectral_auditor"] = f"FAILED: {e}"
-
-    # Test 9: Web Audio Cockpit HUD
-    try:
-        fl_export_web_audio_hud()
-        results["tests"]["web_audio_hud"] = "PASSED (Exported HTML5 Studio Cockpit)"
-    except Exception as e:
-        results["tests"]["web_audio_hud"] = f"FAILED: {e}"
-
-    # Test 10: FSC Score Builder
-    try:
-        fsc_res = fl_generate_fsc_score()
-        results["tests"]["fsc_score_builder"] = f"PASSED ({fsc_res.get('total_notes')} notes)"
-    except Exception as e:
-        results["tests"]["fsc_score_builder"] = f"FAILED: {e}"
-
-    # Test 11: Transient Slicer
-    try:
-        preview_wav = MUSIC_BOUNCES_DIR / "Dark_Cyber_Flamenco_Audio_Preview_16Bars.wav"
-        if preview_wav.exists():
-            slicer_res = fl_slice_audio_transients(input_wav=str(preview_wav))
-            results["tests"]["transient_slicer"] = f"PASSED ({slicer_res.get('total_slices')} chops)"
-        else:
-            results["tests"]["transient_slicer"] = "SKIPPED (no preview wav)"
-    except Exception as e:
-        results["tests"]["transient_slicer"] = f"FAILED: {e}"
-
-    # Test 12: Continuous MIDI Automation
-    try:
-        auto_res = fl_generate_midi_cc_automation()
-        results["tests"]["midi_cc_automation"] = f"PASSED ({len(auto_res.get('exported_files', {}))} curves)"
-    except Exception as e:
-        results["tests"]["midi_cc_automation"] = f"FAILED: {e}"
-
-    # Test 13: Sytrus / Harmor Presets
-    try:
-        synth_res = fl_generate_sytrus_microtonal_preset()
-        results["tests"]["sytrus_harmor_presets"] = f"PASSED ({synth_res.get('total_installed')} installed)"
-    except Exception as e:
-        results["tests"]["sytrus_harmor_presets"] = f"FAILED: {e}"
-
-    # Test 14: Cockpit Server Lifecycle
-    try:
-        srv_res = fl_start_cockpit_server(8844)
-        time.sleep(0.2)
-        fl_stop_cockpit_server()
-        results["tests"]["cockpit_server_lifecycle"] = f"PASSED ({srv_res.get('status')})"
-    except Exception as e:
-        results["tests"]["cockpit_server_lifecycle"] = f"FAILED: {e}"
-
-    # Test 15: Causal Mixer DAG Transaction
-    try:
-        from scripts.c5_causal_mixer_dag import CausalMixerDAG
-        dag = CausalMixerDAG()
-        tx_res = dag.commit_transaction([{"track": 1, "volume": 0.50}], execute_midi=False)
-        results["tests"]["causal_mixer_dag"] = f"PASSED ({tx_res.get('status')}, Headroom={tx_res.get('estimated_headroom_db')}dB)"
-    except Exception as e:
-        results["tests"]["causal_mixer_dag"] = f"FAILED: {e}"
-
-    # Test 16: Zero-Copy POSIX SHM Ring Buffer
-    try:
-        from scripts.c5_shm_telemetry_ring import C5SharedMemoryRing
-        ring = C5SharedMemoryRing(create_if_missing=True)
-        ring.write_frame(is_playing=1, bpm=112.0, song_pos=0.0, active_window="mixer")
-        shm_data = ring.read_frame()
-        results["tests"]["posix_shm_ring"] = f"PASSED (Latency={shm_data.get('latency_ms')}ms, Seq={shm_data.get('sequence_id')})"
-    except Exception as e:
-        results["tests"]["posix_shm_ring"] = f"FAILED: {e}"
-
-    # Test 17: Mach Kernel Process Watchdog
-    try:
-        from scripts.c5_fl_watchdog_guard import inspect_fl_process_kernel
-        w_res = inspect_fl_process_kernel()
-        results["tests"]["kernel_watchdog"] = f"PASSED ({w_res.get('status')})"
-    except Exception as e:
-        results["tests"]["kernel_watchdog"] = f"FAILED: {e}"
-
-    # Test 18: Audio-to-Score Transcriber
-    try:
-        bass_wav = MUSIC_BOUNCES_DIR / "Stems" / "Dark_Cyber_Flamenco_Stems_16Bars" / "03_Rolling_Cyber_Bass.wav"
-        if bass_wav.exists():
-            trans_res = fl_transcribe_audio_to_score(str(bass_wav))
-            results["tests"]["audio_transcriber"] = f"PASSED ({trans_res.get('total_notes_detected')} notes)"
-        else:
-            results["tests"]["audio_transcriber"] = "SKIPPED (bass stem not found)"
-    except Exception as e:
-        results["tests"]["audio_transcriber"] = f"FAILED: {e}"
-
-    # Test 19: Slice Breakbeat Re-Arranger
-    try:
-        rearr_res = fl_rearrange_slices_generative(style="bulerias_cyber_drill", bars=2)
-        results["tests"]["breakbeat_rearranger"] = f"PASSED ({rearr_res.get('total_notes')} notes)"
-    except Exception as e:
-        results["tests"]["breakbeat_rearranger"] = f"FAILED: {e}"
-
-    # Test 20: TUI Dashboard Renderer
-    try:
-        tui_str = fl_render_tui_cockpit()
-        results["tests"]["tui_dashboard"] = "PASSED (Rendered ASCII HUD)" if "COCKPIT" in tui_str else "FAILED"
-    except Exception as e:
-        results["tests"]["tui_dashboard"] = f"FAILED: {e}"
-
-    # Test 21: Microtonal Retuning Matrix
-    try:
-        retune_res = fl_calculate_microtonal_retuning("just_intonation_5limit")
-        results["tests"]["microtonal_retuning"] = f"PASSED ({len(retune_res.get('matrix', []))} offsets)"
-    except Exception as e:
-        results["tests"]["microtonal_retuning"] = f"FAILED: {e}"
-
-    # Test 22: FLP Binary Project Compiler
-    try:
-        flp_res = fl_compile_flp_project()
-        results["tests"]["flp_project_compiler"] = f"PASSED ({flp_res.get('channels_count')} channels, {flp_res.get('file_size_bytes')} bytes)"
-    except Exception as e:
-        results["tests"]["flp_project_compiler"] = f"FAILED: {e}"
-
-    # Test 23: Psychoacoustic Masking Carver
-    try:
-        mask_res = fl_carve_psychoacoustic_masking()
-        results["tests"]["psychoacoustic_carver"] = f"PASSED ({len(mask_res.get('parametric_eq_carving_curve', []))} EQ notches, {mask_res.get('total_critical_clashes')} clashes)"
-    except Exception as e:
-        results["tests"]["psychoacoustic_carver"] = f"FAILED: {e}"
-
-    # Test 24: Neuroacoustic Brainwave Synthesizer
-    try:
-        neuro_res = fl_synthesize_neuroacoustic_entrainment(wave_type="gamma_40hz", duration_sec=2.0)
-        results["tests"]["neuroacoustic_entrainment"] = f"PASSED ({neuro_res.get('wave_type')}, Beat={neuro_res.get('entrainment_freq_hz')}Hz)"
-    except Exception as e:
-        results["tests"]["neuroacoustic_entrainment"] = f"FAILED: {e}"
-
-    # Test 25: Ambisonics B-Format 3D Spherical Encoder
-    try:
-        amb_res = fl_encode_ambisonics_bformat(azimuth_deg=45.0, elevation_deg=15.0)
-        results["tests"]["ambisonics_bformat_encoder"] = f"PASSED ({amb_res.get('format')}, Az={amb_res.get('azimuth_deg')}°)"
-    except Exception as e:
-        results["tests"]["ambisonics_bformat_encoder"] = f"FAILED: {e}"
-
-    # Test 26: Binaural 3D Woodworth Spatializer
-    try:
-        bin_res = fl_spatialize_binaural_3d(azimuth_deg=30.0, elevation_deg=10.0)
-        results["tests"]["binaural_3d_spatializer"] = f"PASSED (ITD_L={bin_res.get('itd_left_usec')}us, IACC={bin_res.get('iacc_inter_aural_correlation')})"
-    except Exception as e:
-        results["tests"]["binaural_3d_spatializer"] = f"FAILED: {e}"
-
-    # Test 27: Spectral HPSS Demixer
-    try:
-        hpss_res = fl_separate_harmonic_percussive()
-        results["tests"]["hpss_demixer"] = f"PASSED (H_ratio={hpss_res.get('energy_ratio_harmonic')}, P_ratio={hpss_res.get('energy_ratio_percussive')})"
-    except Exception as e:
-        results["tests"]["hpss_demixer"] = f"FAILED: {e}"
-
-    # Test 28: Playlist Song Arranger (64 Bars)
-    try:
-        arr_res = fl_compile_playlist_arrangement()
-        results["tests"]["playlist_song_arranger"] = f"PASSED ({arr_res.get('total_bars')} bars, {arr_res.get('total_notes')} notes)"
-    except Exception as e:
-        results["tests"]["playlist_song_arranger"] = f"FAILED: {e}"
-
-    # Test 29: Formal Gain-Staging Verifier
-    try:
-        gs_res = fl_verify_mixer_gain_staging()
-        results["tests"]["gain_staging_verifier"] = f"PASSED ({gs_res.get('status')}, CoherentHeadroom={gs_res.get('coherent_headroom_db')}dB)"
-    except Exception as e:
-        results["tests"]["gain_staging_verifier"] = f"FAILED: {e}"
-
-    # Test 30: Curtis Roads Granular Cloud Synthesizer
-    try:
-        gran_res = fl_synthesize_granular_cloud(output_duration_sec=2.0)
-        results["tests"]["granular_cloud_synthesizer"] = f"PASSED ({gran_res.get('total_grains_rendered')} grains, {gran_res.get('duration_sec')}s)"
-    except Exception as e:
-        results["tests"]["granular_cloud_synthesizer"] = f"FAILED: {e}"
-
-    # Test 31: Physical Convolution Reverb Acoustician
-    try:
-        rev_res = fl_convolve_acoustic_space(room_profile="alhambra_flamenco_cave", wet_mix=0.25)
-        results["tests"]["convolution_reverb"] = f"PASSED ({rev_res.get('room_name')}, RT60={rev_res.get('sabine_rt60_sec')}s)"
-    except Exception as e:
-        results["tests"]["convolution_reverb"] = f"FAILED: {e}"
-
-    # Test 32: EBU R128 Broadcast Mastering Suite
-    try:
-        mast_res = fl_master_audio_ebu_r128()
-        results["tests"]["mastering_chain_ebu_r128"] = f"PASSED ({mast_res.get('lufs_before')}→{mast_res.get('lufs_after')} LUFS, Peak={mast_res.get('true_peak_dbtp_after')}dBTP)"
-    except Exception as e:
-        results["tests"]["mastering_chain_ebu_r128"] = f"FAILED: {e}"
-
-    # Test 33: Spectral Morphing Vocoder
-    try:
-        morph_res = fl_morph_spectral_cross_synthesis(morph_factor=0.5)
-        results["tests"]["spectral_morph_vocoder"] = f"PASSED ({morph_res.get('status')}, alpha={morph_res.get('morph_factor')})"
-    except Exception as e:
-        results["tests"]["spectral_morph_vocoder"] = f"FAILED: {e}"
-
-    # Test 34: Spatial Ambisonics Decorrelator
-    try:
-        dec_res = fl_decorrelate_spatial_ambisonics(diffuse_amount=0.35)
-        results["tests"]["spatial_ambisonics_decorrelator"] = f"PASSED ({dec_res.get('status')}, diffuse={dec_res.get('diffuse_amount')})"
-    except Exception as e:
-        results["tests"]["spatial_ambisonics_decorrelator"] = f"FAILED: {e}"
-
-    # Test 35: Causal Groove Humanizer
-    try:
-        groove_res = fl_humanize_groove_causal(style="bulerias_flamenco", groove_depth=0.5)
-        results["tests"]["causal_groove_humanizer"] = f"PASSED ({groove_res.get('status')}, {groove_res.get('total_notes_humanized')} notes)"
-    except Exception as e:
-        results["tests"]["causal_groove_humanizer"] = f"FAILED: {e}"
-
-    # Test 36: Spectral Match EQ Calibrator
-    try:
-        match_res = fl_calibrate_spectral_match_eq(target_curve="pink_noise_1overf")
-        results["tests"]["spectral_match_eq"] = f"PASSED ({match_res.get('status')}, Error={match_res.get('spectral_error_after_db')}dB)"
-    except Exception as e:
-        results["tests"]["spectral_match_eq"] = f"FAILED: {e}"
-
-    # Test 37: Waveguide Flute Physical Modeler
-    try:
-        wg_res = fl_synthesize_waveguide_flute(pitch_midi=62, duration_sec=1.0)
-        results["tests"]["waveguide_flute"] = f"PASSED ({wg_res.get('status')}, {wg_res.get('base_freq_hz')}Hz)"
-    except Exception as e:
-        results["tests"]["waveguide_flute"] = f"FAILED: {e}"
-
-    # Test 38: NMF Blind Stem Demixer
-    try:
-        nmf_res = fl_demix_multitrack_nmf_blind(num_components=4, nmf_iterations=10)
-        results["tests"]["nmf_blind_demixer"] = f"PASSED ({nmf_res.get('status')}, {len(nmf_res.get('separated_stems', {}))} stems)"
-    except Exception as e:
-        results["tests"]["nmf_blind_demixer"] = f"FAILED: {e}"
-
-    # Test 39: Tonnetz Voice-Leading Optimizer
-    try:
-        tonnetz_res = fl_optimize_tonnetz_voice_leading(bars=2)
-        results["tests"]["tonnetz_voice_leading"] = f"PASSED ({tonnetz_res.get('status')}, {tonnetz_res.get('total_chords')} chords, Cost={tonnetz_res.get('parsimonious_voice_leading_cost')})"
-    except Exception as e:
-        results["tests"]["tonnetz_voice_leading"] = f"FAILED: {e}"
-
-    # Test 40: WDF Analog Saturator
-    try:
-        wdf_res = fl_saturate_audio_wdf_analog(drive_db=6.0, tube_bias=0.20)
-        results["tests"]["wdf_analog_saturator"] = f"PASSED ({wdf_res.get('status')}, +{wdf_res.get('drive_db')}dB)"
-    except Exception as e:
-        results["tests"]["wdf_analog_saturator"] = f"FAILED: {e}"
-
-    # Test 41: Spectral Freeze Drone
-    try:
-        freeze_res = fl_synthesize_spectral_freeze_drone(freeze_time_sec=1.5, output_duration_sec=2.0)
-        results["tests"]["spectral_freeze_drone"] = f"PASSED ({freeze_res.get('status')}, {freeze_res.get('output_duration_sec')}s)"
-    except Exception as e:
-        results["tests"]["spectral_freeze_drone"] = f"FAILED: {e}"
-
-    # Test 42: Multiband Transient Shaper
-    try:
-        shaper_res = fl_shape_multiband_transients(high_transient_db=2.0, low_sustain_db=1.0)
-        results["tests"]["multiband_transient_shaper"] = f"PASSED ({shaper_res.get('status')}, HighTrans=+2dB)"
-    except Exception as e:
-        results["tests"]["multiband_transient_shaper"] = f"FAILED: {e}"
-
-    # Test 43: Multitrack Stems FLP Compiler
-    try:
-        flp_stems_res = fl_compile_multitrack_stems_flp()
-        results["tests"]["flp_multitrack_stem_compiler"] = f"PASSED ({flp_stems_res.get('total_stem_channels')} channels, {flp_stems_res.get('file_size_bytes')}B)"
-    except Exception as e:
-        results["tests"]["flp_multitrack_stem_compiler"] = f"FAILED: {e}"
-
-    # Test 44: ISM 3D BRIR Simulator
-    try:
-        brir_res = fl_simulate_binaural_room_acoustics(reflection_order=1)
-        results["tests"]["ism_brir_simulator"] = f"PASSED ({brir_res.get('total_virtual_image_sources')} rays, wet={brir_res.get('wet_mix')})"
-    except Exception as e:
-        results["tests"]["ism_brir_simulator"] = f"FAILED: {e}"
-
-    # Test 45: Shepard-Risset Glissando Synthesizer
-    try:
-        shep_res = fl_synthesize_shepard_risset_glissando(duration_sec=2.0)
-        results["tests"]["shepard_risset_glissando"] = f"PASSED ({shep_res.get('status')}, {shep_res.get('direction')}, {shep_res.get('duration_sec')}s)"
-    except Exception as e:
-        results["tests"]["shepard_risset_glissando"] = f"FAILED: {e}"
-
-    # Test 46: Psychoacoustic MIR Feature Extractor
-    try:
-        mir_res = fl_extract_harmonic_perceptual_features()
-        results["tests"]["psychoacoustic_mir"] = f"PASSED ({mir_res.get('status')}, Key={mir_res.get('detected_key')}, BPM={mir_res.get('estimated_bpm')})"
-    except Exception as e:
-        results["tests"]["psychoacoustic_mir"] = f"FAILED: {e}"
-
-    # Test 47: Vocal Tract Formant Modeler
-    try:
-        vocal_res = fl_synthesize_formant_vocal_tract(vowel="A", duration_sec=1.0)
-        results["tests"]["vocal_tract_modeler"] = f"PASSED ({vocal_res.get('status')}, Vowel {vocal_res.get('vowel')}, MIDI {vocal_res.get('pitch_midi')})"
-    except Exception as e:
-        results["tests"]["vocal_tract_modeler"] = f"FAILED: {e}"
-
-    # Test 48: Fuxian Modal Counterpoint Builder
-    try:
-        fux_res = fl_compose_algorithmic_modal_counterpoint(cantus_firmus_mode="dorian", bars=12)
-        results["tests"]["fuxian_modal_counterpoint"] = f"PASSED ({fux_res.get('status')}, {fux_res.get('mode')}, {fux_res.get('total_bars')} bars, {fux_res.get('total_notes')} notes)"
-    except Exception as e:
-        results["tests"]["fuxian_modal_counterpoint"] = f"FAILED: {e}"
-
-    # Test 49: Psychoacoustic Noise-Shaped Dither Engine
-    try:
-        dith_res = fl_apply_psychoacoustic_noise_shaping_dither(target_bit_depth=16, noise_shaping=True, max_duration_sec=2.0)
-        results["tests"]["noise_shaped_dither"] = f"PASSED ({dith_res.get('status')}, {dith_res.get('target_bit_depth')}bit, SNR={dith_res.get('theoretical_snr_db')}dB)"
-    except Exception as e:
-        results["tests"]["noise_shaped_dither"] = f"FAILED: {e}"
-
-    # Test 50: 2D Modal Plate Resonator Physical Modeler
-    try:
-        plate_res = fl_synthesize_modal_plate_resonator(material="bronze", duration_sec=1.5, max_modes=32)
-        results["tests"]["modal_plate_resonator"] = f"PASSED ({plate_res.get('status')}, {plate_res.get('material')}, {plate_res.get('total_modes_synthesized')} modes)"
-    except Exception as e:
-        results["tests"]["modal_plate_resonator"] = f"FAILED: {e}"
-
-    # Test 51: Homomorphic Cepstral Deconvolver
-    try:
-        cep_res = fl_deconvolve_homomorphic_cepstrum(quefrency_cutoff_ms=2.8, max_duration_sec=2.0)
-        results["tests"]["homomorphic_cepstrum"] = f"PASSED ({cep_res.get('status')}, Cutoff={cep_res.get('quefrency_cutoff_ms')}ms)"
-    except Exception as e:
-        results["tests"]["homomorphic_cepstrum"] = f"FAILED: {e}"
-
-    # Test 52: Multi-Track Stems Phase Aligner
-    try:
-        phase_res = fl_align_multitrack_stems_phase(max_duration_sec=2.0)
-        results["tests"]["multitrack_phase_aligner"] = f"PASSED ({phase_res.get('status')}, Shift={phase_res.get('delay_offset_ms')}ms, Gain=+{phase_res.get('coherent_energy_gain_db')}dB)"
-    except Exception as e:
-        results["tests"]["multitrack_phase_aligner"] = f"FAILED: {e}"
-
-    # Test 53: Higher-Order Ambisonics HOA3 Spatializer
-    try:
-        hoa_res = fl_encode_higher_order_ambisonics_hoa3(azimuth_deg=45.0, elevation_deg=15.0, max_duration_sec=2.0)
-        results["tests"]["higher_order_ambisonics_hoa3"] = f"PASSED ({hoa_res.get('status')}, {hoa_res.get('total_spherical_harmonic_channels')} channels, Az={hoa_res.get('azimuth_deg')}°)"
-    except Exception as e:
-        results["tests"]["higher_order_ambisonics_hoa3"] = f"FAILED: {e}"
-
-    # Test 54: Non-Linear Chaotic Attractor Synthesizer
-    try:
-        chaos_res = fl_synthesize_chaotic_attractor_oscillator(attractor_type="duffing", duration_sec=1.5)
-        results["tests"]["chaotic_attractor_oscillator"] = f"PASSED ({chaos_res.get('status')}, {chaos_res.get('attractor_type')}, {chaos_res.get('base_frequency_hz')}Hz)"
-    except Exception as e:
-        results["tests"]["chaotic_attractor_oscillator"] = f"FAILED: {e}"
-
-    # Test 55: Volterra Kernel Non-Linear Analog Saturator
-    try:
-        volt_res = fl_saturate_volterra_kernel_analog(drive_db=4.0, max_duration_sec=2.0)
-        results["tests"]["volterra_analog_saturator"] = f"PASSED ({volt_res.get('status')}, +{volt_res.get('drive_db')}dB, Iron={volt_res.get('transformer_iron')})"
-    except Exception as e:
-        results["tests"]["volterra_analog_saturator"] = f"FAILED: {e}"
-
-    # Test 56: Multi-Scale Wavelet Packet Audio Denoiser
-    try:
-        wav_res = fl_denoise_wavelet_packet_transform(levels=3, max_duration_sec=2.0)
-        results["tests"]["wavelet_packet_denoiser"] = f"PASSED ({wav_res.get('status')}, {wav_res.get('wavelet_family')}, Levels={wav_res.get('decomposition_levels')}, Red={wav_res.get('estimated_noise_reduction_db')}dB)"
-    except Exception as e:
-        results["tests"]["wavelet_packet_denoiser"] = f"FAILED: {e}"
-
-    # Summary
-    all_passed = all(
-        "PASSED" in str(v) or "ONLINE" in str(v) or "SKIPPED" in str(v) or "ALREADY_RUNNING" in str(v)
-        for v in results["tests"].values()
-    )
-    results["overall_status"] = "ALL_SYSTEMS_GO" if all_passed else "DEGRADED"
+    counts: Dict[str, int] = {}
+    for v in results["tests"].values():
+        counts[v["status"]] = counts.get(v["status"], 0) + 1
+    mandatory = [results["tests"][k]["status"] for k in MANDATORY_SUBSYSTEMS]
+    if counts.get(Status.FAIL.value):
+        overall = "DEGRADED"
+    elif all(s == Status.PASS_VERIFIED.value for s in mandatory):
+        overall = "ALL_SYSTEMS_GO"
+    elif all(s in (Status.PASS_VERIFIED.value, Status.SIMULATED.value) for s in mandatory):
+        overall = "SIMULATED"
+    else:
+        overall = "BLOCKED"
+    results["status_counts"] = counts
+    results["mandatory_subsystems"] = dict(zip(MANDATORY_SUBSYSTEMS, mandatory))
+    results["overall_status"] = overall
     return results
 
 
@@ -2808,44 +2730,52 @@ def fl_run_self_test() -> Dict[str, Any]:
 @mcp.tool()
 def fl_swarm1000_launch_cockpit(snapshot_only: bool = True) -> Dict[str, Any]:
     """
-    Renders or starts the SWARM-1000 Autonomous DJ Cockpit & Live Telemetry HUD.
-    Visualizes 1000 agents across 5 divisions (Beatgrid, Psychoacoustic, Harmonic, Vocal Mutex, Dynamic Flow),
-    POSIX Shared Memory Seqlock bus latency, and EBU R128 master bus metrics.
+    Renders the SWARM-1000 TUI cockpit (snapshot) or runs its 2 s simulation.
+    The swarm is a simulation: results are labelled SIMULATED and contain no
+    latency/consensus figures that were not measured in this call.
     """
+    cockpit = None
     try:
         from swarm1000.cockpit.tui_hud import Swarm1000Cockpit
+        t0 = time.perf_counter()
         cockpit = Swarm1000Cockpit()
         if snapshot_only:
             cockpit.render_snapshot()
-            cockpit.midi.close()
-            return {
-                "status": "RENDERED_SNAPSHOT",
-                "agents_active": 1000,
-                "divisions": 5,
-                "bft_supermajority": "1000/1000",
-                "seqlock_latency_ns": 480.5,
-                "coremidi_virtual_port": "SWARM-1000 Sovereign DJ"
-            }
         else:
-            # Short simulation run
             cockpit.run_simulation(duration_s=2.0, fps=10)
-            cockpit.midi.close()
-            return {
-                "status": "SIMULATION_COMPLETED",
-                "agents_active": 1000,
-                "simulated_duration_s": 2.0
-            }
+        return {
+            "status": Status.SIMULATED.value,
+            "mode": "snapshot" if snapshot_only else "simulation_2s",
+            "wall_time_ms": round((time.perf_counter() - t0) * 1000.0, 3),
+            "note": "agent counts/latencies shown in the HUD are simulation outputs, not measurements of FL Studio",
+        }
     except Exception as e:
         logger.error(f"Error in fl_swarm1000_launch_cockpit: {e}")
         return {"status": "ERROR", "error": str(e)}
+    finally:
+        midi = getattr(cockpit, "midi", None)
+        if midi is not None:
+            try:
+                midi.close()
+            except Exception as e:
+                logger.debug("cockpit midi close: %s", e)
 
 
 @mcp.tool()
-def fl_swarm1000_automix_plan(tracks_dir: str = "/Users/borjafernandezangulo/10_PROJECTS/dj_tascas_set/tracks") -> Dict[str, Any]:
+def fl_swarm1000_automix_plan(tracks_dir: Optional[str] = None) -> Dict[str, Any]:
     """
-    Executes Ring-0 multi-track acoustic feature extraction, Camelot Wheel harmonic optimization (TSP),
-    vocal mutex collision analysis, and prescribes high-exergy psychoacoustic transitions for the set.
+    Analyses the audio files in tracks_dir (must be inside an allowed read root;
+    defaults to $ANTIGRAVITY_DJ_TRACKS_DIR) and plans a harmonic set order with
+    transition prescriptions.
     """
+    if tracks_dir is None:
+        env_dir = os.environ.get("ANTIGRAVITY_DJ_TRACKS_DIR")
+        if not env_dir:
+            return {"status": Status.BLOCKED.value, "error": "tracks_dir not given and ANTIGRAVITY_DJ_TRACKS_DIR unset"}
+        try:
+            tracks_dir = str(path_guard().check_read(env_dir, want_dir=True))
+        except SecurityError as e:
+            return {"status": Status.BLOCKED.value, "security_boundary": True, "error": str(e)}
     try:
         from swarm1000.automix.set_composer import AutonomousSetComposer
         composer = AutonomousSetComposer(tracks_dir)
@@ -2874,30 +2804,44 @@ def fl_swarm1000_dispatch_midi_state(
     satori_reverb: float = 0.0
 ) -> Dict[str, Any]:
     """
-    Dispatches continuous psychoacoustic float parameters [0.0 - 1.0] into Apple Silicon CoreMIDI virtual CCs.
-    Controls FL Studio, DAWs, or external DJ mixers in real time with zero latency.
+    Sends six [0.0-1.0] parameters as CCs on the 'SWARM-1000 Sovereign DJ'
+    virtual port. Fire-and-forget: no receiver ACK, so the status is NOT_TESTED.
+    The port is always closed, also on error.
     """
+    state = {
+        "crossfader": crossfader,
+        "bass_split": bass_split,
+        "deck_a_filter": deck_a_filter,
+        "deck_b_filter": deck_b_filter,
+        "ms_evaporation": ms_evaporation,
+        "satori_reverb": satori_reverb
+    }
+    try:
+        for k, v in state.items():
+            validate_float(v, 0.0, 1.0, k)
+    except SecurityError as e:
+        return {"status": "ERROR", "error": str(e)}
+    bridge = None
     try:
         from swarm1000.bridge.coremidi_bridge import CoreMidiBridge
         bridge = CoreMidiBridge()
-        state = {
-            "crossfader": crossfader,
-            "bass_split": bass_split,
-            "deck_a_filter": deck_a_filter,
-            "deck_b_filter": deck_b_filter,
-            "ms_evaporation": ms_evaporation,
-            "satori_reverb": satori_reverb
-        }
         bridge.dispatch_psychoacoustic_state(state)
-        bridge.close()
         return {
-            "status": "DISPATCHED",
+            "status": Status.NOT_TESTED.value,
+            "dispatched": True,
+            "note": "sent; no receiver acknowledgement exists for this port",
             "coremidi_virtual_port": "SWARM-1000 Sovereign DJ",
             "parameters": state
         }
     except Exception as e:
         logger.error(f"Error in fl_swarm1000_dispatch_midi_state: {e}")
         return {"status": "ERROR", "error": str(e)}
+    finally:
+        if bridge is not None:
+            try:
+                bridge.close()
+            except Exception as e:
+                logger.debug("swarm bridge close: %s", e)
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -3163,7 +3107,7 @@ def fl_rae_produce_andras_lindstrom_balearic_opener(
 # ENTRY POINT
 # ═══════════════════════════════════════════════════════════════
 if __name__ == "__main__":
-    logger.info("Starting FL Studio SOTA MCP Server v21.0 Hyper-Spatial Continuum on stdio transport…")
+    logger.info("Starting FL Studio MCP Server %s on stdio transport", VERSION)
     mcp.run()
 
 

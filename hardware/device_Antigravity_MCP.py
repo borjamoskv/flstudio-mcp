@@ -1,299 +1,498 @@
 # name=Antigravity MCP Controller
 # deviceNameMatches=Antigravity MCP Out, Antigravity*
-# url=https://github.com/borjamoskv/antigravity-mcp-flstudio
+# url=https://github.com/borjamoskv/flstudio-mcp
 #
-# Antigravity SOTA MCP Bi-Directional Controller for FL Studio 2025 (v8.0)
-# Comprehensive Hardware & AI Telemetry Engine supporting 125 mixer tracks,
-# Real-Time Closed-Loop Telemetry Stream, Direct Sidechain Routing,
-# Track Focus & Arming, Window Navigation, Channel Rack, Transport, and Macro Modulation.
+# Antigravity MCP <-> FL Studio controller script (v9.0, protocol 1).
+#
+# Primary path: SysEx commands with (session, request_id). Every command is
+# executed through the FL Studio MIDI scripting API, the resulting state is
+# read back through the same API, and an ACK JSON is written to a private
+# per-user directory (~/.antigravity_mcp/acks, mode 0700/0600). The MCP server
+# treats a command as done only when that ACK matches what was requested.
+#
+# Every FL API call in this file is checked in CI against the published
+# FL Studio API stubs (tests/test_fl_api_conformance.py).
+#
+# Legacy path: the original per-channel CC map is still handled (fixed) for
+# external controllers / fl_send_raw_midi, but it has no ACK.
 
 import json
 import time
-import mixer
-import channels
-import patterns
-import transport
-import general
-import ui
-import device
-import plugins
-import midi
 
-VERSION = "8.0-SOTA"
-TELEMETRY_PATH = "/tmp/antigravity_fl_telemetry.json"
+import arrangement
+import channels
+import device
+import general
+import midi
+import mixer
+import transport
+import ui
+
+try:
+    import os
+except ImportError:  # very old FL builds ship a reduced stdlib
+    os = None
+
+SCRIPT_VERSION = "9.0"
+
+# ── protocol constants (keep in sync with antigravity_protocol.py) ─────────
+HEADER = (0x7D, 0x41, 0x47)
+PROTOCOL_VERSION = 1
+OP_HELLO = 0x01
+OP_MIXER_VOLUME = 0x10
+OP_MIXER_PAN = 0x11
+OP_MIXER_MUTE = 0x12
+OP_MIXER_SOLO = 0x13
+OP_MIXER_STEREO_SEP = 0x14
+OP_MIXER_ROUTE = 0x15
+OP_MIXER_SELECT = 0x16
+OP_TEMPO = 0x20
+OP_TRANSPORT = 0x21
+OP_UNDO = 0x22
+OP_CHANNEL = 0x30
+OP_MARKER = 0x31
+OP_WINDOW = 0x32
+OP_READ_STATE = 0x40
+SCALE = 1000000
+
 _last_telemetry_time = 0.0
+_session = None  # last server session seen in a valid frame
+
+
+def _simulated():
+    return bool(getattr(general, "ANTIGRAVITY_SIMULATED_HOST", False))
+
+
+# ── private runtime directory ──────────────────────────────────────────────
+def _runtime_dir():
+    if os is None:
+        return None
+    base = os.environ.get("ANTIGRAVITY_RUNTIME_DIR") or os.path.join(os.path.expanduser("~"), ".antigravity_mcp")
+    try:
+        if not os.path.isdir(base):
+            os.makedirs(base, 0o700)
+        st = os.lstat(base)
+        if hasattr(os, "getuid") and st.st_uid != os.getuid():
+            return None
+        if os.name == "posix" and (st.st_mode & 0o077):
+            os.chmod(base, 0o700)
+        return base
+    except OSError:
+        return None
+
+
+def _write_private_json(path, data):
+    tmp = path + ".tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0), 0o600)
+    with os.fdopen(fd, "w") as f:
+        json.dump(data, f)
+    os.replace(tmp, path)
+
+
+# ── telemetry ──────────────────────────────────────────────────────────────
+def _tempo():
+    t = mixer.getCurrentTempo()
+    # Some FL builds report BPM, others BPM*1000. Normalise and keep raw.
+    return (t / 1000.0 if t > 1000 else float(t)), t
+
+
+def _versions():
+    return {
+        "fl_version": ui.getVersion(),
+        "fl_major": ui.getVersion(0),
+        "api_version": general.getVersion(),
+        "script_version": SCRIPT_VERSION,
+        "simulated": _simulated(),
+    }
 
 
 def UpdateTelemetry(force=False):
-    """Writes real-time closed-loop DAW telemetry for the Antigravity MCP server."""
     global _last_telemetry_time
     now = time.time()
     if not force and (now - _last_telemetry_time < 0.5):
         return
     _last_telemetry_time = now
-
+    base = _runtime_dir()
+    if base is None:
+        return
     try:
-        cur_bpm = None
-        if hasattr(general, "getBPM"):
-            cur_bpm = round(general.getBPM() / 1000.0, 2)
-
+        bpm, _raw = _tempo()
         data = {
-            "version": VERSION,
+            "session": _session,
             "timestamp": now,
-            "iso_time": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(now)),
-            "bpm": cur_bpm,
-            "is_playing": bool(transport.isPlaying()) if hasattr(transport, "isPlaying") else False,
-            "is_recording": bool(transport.isRecording()) if hasattr(transport, "isRecording") else False,
-            "loop_mode": bool(transport.getLoopMode()) if hasattr(transport, "getLoopMode") else False,
-            "song_pos": round(transport.getSongPos(), 4) if hasattr(transport, "getSongPos") else 0.0,
-            "focused_track": mixer.trackNumber() if hasattr(mixer, "trackNumber") else 0,
-            "master_volume": round(mixer.getTrackVolume(0), 3) if hasattr(mixer, "getTrackVolume") else 1.0,
-            "master_pan": round(mixer.getTrackPan(0), 3) if hasattr(mixer, "getTrackPan") else 0.0,
-            "channel_count": channels.channelCount() if hasattr(channels, "channelCount") else 0,
-            "selected_channel": channels.selectedChannel() if hasattr(channels, "selectedChannel") else 0,
-            "status": "LIVE_DAW_CONNECTED"
+            "bpm": round(bpm, 3),
+            "is_playing": bool(transport.isPlaying()),
+            "is_recording": bool(transport.isRecording()),
+            "loop_mode": transport.getLoopMode(),
+            "song_pos": round(transport.getSongPos(), 6),
+            "focused_track": mixer.trackNumber(),
+            "master_volume": round(mixer.getTrackVolume(0), 6),
+            "master_pan": round(mixer.getTrackPan(0), 6),
+            "channel_count": channels.channelCount(),
+            "selected_channel": channels.selectedChannel(),
+            "status": "LIVE_DAW_CONNECTED",
         }
-        with open(TELEMETRY_PATH, "w", encoding="utf-8") as f:
-            json.dump(data, f, indent=2)
-    except Exception:
-        pass
+        data.update(_versions())
+        _write_private_json(os.path.join(base, "telemetry.json"), data)
+    except Exception as e:  # never break FL's UI loop
+        print("[Antigravity MCP] telemetry error: %s" % e)
 
 
+# ── command execution (each returns (ok, readback_dict, error)) ────────────
+def _u(data, off, n):
+    v = 0
+    for i in range(n):
+        v = (v << 7) | data[off + i]
+    return v
+
+
+def _check_track(t):
+    n = mixer.trackCount()
+    if t < 0 or t >= n:
+        raise ValueError("mixer track %d out of range (trackCount=%d)" % (t, n))
+
+
+def _check_channel(c):
+    n = channels.channelCount()
+    if c < 0 or c >= n:
+        raise ValueError("channel %d out of range (channelCount=%d)" % (c, n))
+
+
+def _route_matrix():
+    n = mixer.trackCount()
+    return set((s, d) for s in range(n) for d in range(n) if s != d and mixer.getRouteSendActive(s, d))
+
+
+def _exec(op, p):
+    if op == OP_HELLO:
+        return True, _versions(), None
+    if op == OP_READ_STATE:
+        bpm, raw = _tempo()
+        return True, {"bpm": bpm, "tempo_raw": raw, "is_playing": bool(transport.isPlaying()),
+                      "title": ui.getProgTitle(), "changed_flag": general.getChangedFlag(),
+                      "mixer_tracks": mixer.trackCount(), "channels": channels.channelCount()}, None
+
+    if op == OP_MIXER_VOLUME:
+        t, mode, v = _u(p, 0, 2), p[2], _u(p, 3, 3)
+        _check_track(t)
+        if mode == 0:
+            target = v / float(SCALE)
+            mixer.setTrackVolume(t, target)
+            rb = mixer.getTrackVolume(t)
+            ok = abs(rb - target) < 0.002
+        else:
+            target_db = v / 1000.0 - 100.0
+            lo, hi = 0.0, 1.0
+            mixer.setTrackVolume(t, hi)
+            if mixer.getTrackVolume(t, 1) < target_db - 0.05:
+                return False, {"max_db": mixer.getTrackVolume(t, 1)}, "target dB above fader maximum"
+            for _ in range(30):  # bisection on FL's own fader->dB curve
+                mid = (lo + hi) / 2.0
+                mixer.setTrackVolume(t, mid)
+                if mixer.getTrackVolume(t, 1) < target_db:
+                    lo = mid
+                else:
+                    hi = mid
+            mixer.setTrackVolume(t, hi)
+            rb = mixer.getTrackVolume(t)
+            ok = abs(mixer.getTrackVolume(t, 1) - target_db) < 0.05
+        return ok, {"track": t, "fader": rb, "db": mixer.getTrackVolume(t, 1)}, None if ok else "read-back mismatch"
+
+    if op == OP_MIXER_PAN:
+        t, target = _u(p, 0, 2), _u(p, 2, 3) / float(SCALE) - 1.0
+        _check_track(t)
+        mixer.setTrackPan(t, target)
+        rb = mixer.getTrackPan(t)
+        ok = abs(rb - target) < 0.002
+        return ok, {"track": t, "pan": rb}, None if ok else "read-back mismatch"
+
+    if op == OP_MIXER_STEREO_SEP:
+        t, target = _u(p, 0, 2), _u(p, 2, 3) / float(SCALE) - 1.0
+        _check_track(t)
+        mixer.setTrackStereoSep(t, target)
+        rb = mixer.getTrackStereoSep(t)
+        ok = abs(rb - target) < 0.002
+        return ok, {"track": t, "stereo_sep": rb}, None if ok else "read-back mismatch"
+
+    if op == OP_MIXER_MUTE:
+        t, on = _u(p, 0, 2), bool(p[2])
+        _check_track(t)
+        mixer.muteTrack(t, 1 if on else 0)
+        rb = bool(mixer.isTrackMuted(t))
+        return rb == on, {"track": t, "muted": rb}, None if rb == on else "read-back mismatch"
+
+    if op == OP_MIXER_SOLO:
+        t, on = _u(p, 0, 2), bool(p[2])
+        _check_track(t)
+        mixer.soloTrack(t, 1 if on else 0)
+        rb = bool(mixer.isTrackSolo(t))
+        return rb == on, {"track": t, "solo": rb}, None if rb == on else "read-back mismatch"
+
+    if op == OP_MIXER_ROUTE:
+        src, dst, on = _u(p, 0, 2), _u(p, 2, 2), bool(p[4])
+        _check_track(src)
+        _check_track(dst)
+        if src == dst:
+            return False, {}, "cannot route a track to itself"
+        before = _route_matrix()
+        mixer.setRouteTo(src, dst, on)
+        mixer.afterRoutingChanged()
+        after = _route_matrix()
+        added, removed = sorted(after - before), sorted(before - after)
+        active = bool(mixer.getRouteSendActive(src, dst))
+        expected_change = {(src, dst)}
+        spurious = [r for r in added + removed if r not in expected_change]
+        ok = active == on and not spurious
+        rb = {"src": src, "dst": dst, "active": active, "added": added, "removed": removed, "spurious": spurious}
+        return ok, rb, None if ok else ("spurious routes changed" if spurious else "read-back mismatch")
+
+    if op == OP_MIXER_SELECT:
+        t = _u(p, 0, 2)
+        _check_track(t)
+        mixer.setTrackNumber(t)
+        rb = mixer.trackNumber()
+        return rb == t, {"focused_track": rb}, None if rb == t else "read-back mismatch"
+
+    if op == OP_TEMPO:
+        target = _u(p, 0, 3) / 1000.0
+        general.processRECEvent(midi.REC_Tempo, int(round(target * 1000)), midi.REC_Control | midi.REC_UpdateControl)
+        bpm, raw = _tempo()
+        ok = abs(bpm - target) < 0.01
+        return ok, {"bpm": bpm, "tempo_raw": raw}, None if ok else "read-back mismatch"
+
+    if op == OP_TRANSPORT:
+        a = p[0]
+        if a == 1:  # play (idempotent)
+            if not transport.isPlaying():
+                transport.start()
+            rb = bool(transport.isPlaying())
+            return rb, {"is_playing": rb}, None if rb else "not playing after start"
+        if a == 2:  # pause: start() toggles play/pause
+            if transport.isPlaying():
+                transport.start()
+            rb = bool(transport.isPlaying())
+            return not rb, {"is_playing": rb}, None if not rb else "still playing"
+        if a == 3:
+            transport.stop()
+            rb = bool(transport.isPlaying())
+            return not rb, {"is_playing": rb, "song_pos": transport.getSongPos()}, None if not rb else "still playing"
+        if a == 4:
+            before = bool(transport.isRecording())
+            transport.record()
+            rb = bool(transport.isRecording())
+            return rb != before, {"is_recording": rb}, None if rb != before else "record state unchanged"
+        if a == 5:
+            before = transport.getLoopMode()
+            transport.setLoopMode()
+            rb = transport.getLoopMode()
+            return rb != before, {"loop_mode": rb}, None if rb != before else "loop mode unchanged"
+        if a == 6:
+            before = bool(ui.isMetronomeEnabled())
+            transport.globalTransport(midi.FPT_Metronome, 1)
+            rb = bool(ui.isMetronomeEnabled())
+            return rb != before, {"metronome": rb}, None if rb != before else "metronome unchanged"
+        if a == 7:
+            transport.globalTransport(midi.FPT_Save, 1)
+            rb = general.getChangedFlag()
+            return rb == 0, {"changed_flag": rb}, None if rb == 0 else "project still marked as changed"
+        return False, {}, "unknown transport action %d" % a
+
+    if op == OP_UNDO:
+        before = general.getUndoHistoryPos()
+        if p[0] == 0:
+            general.undoUp()      # undo
+        else:
+            general.undoDown()    # redo
+        rb = general.getUndoHistoryPos()
+        return rb != before, {"undo_pos_before": before, "undo_pos": rb}, None if rb != before else "nothing to undo/redo"
+
+    if op == OP_CHANNEL:
+        c, action, val = _u(p, 0, 2), p[2], bool(p[3])
+        _check_channel(c)
+        if action == 0:
+            channels.selectOneChannel(c)
+            rb = channels.selectedChannel()
+            return rb == c, {"selected_channel": rb}, None if rb == c else "read-back mismatch"
+        if action == 1:
+            channels.muteChannel(c, 1 if val else 0)
+            rb = bool(channels.isChannelMuted(c))
+            return rb == val, {"channel": c, "muted": rb}, None if rb == val else "read-back mismatch"
+        if action == 2:
+            if bool(channels.isChannelSolo(c)) != val:
+                channels.soloChannel(c)  # toggles; second arg would be useGlobalIndex
+            rb = bool(channels.isChannelSolo(c))
+            return rb == val, {"channel": c, "solo": rb}, None if rb == val else "read-back mismatch"
+        return False, {}, "unknown channel action %d" % action
+
+    if op == OP_MARKER:
+        a = p[0]
+        if a in (1, 2):
+            before = transport.getSongPos()
+            arrangement.jumpToMarker(-1 if a == 1 else 1, False)
+            rb = transport.getSongPos()
+            return rb != before, {"song_pos_before": before, "song_pos": rb}, None if rb != before else "no marker in that direction"
+        if a == 3:
+            before = transport.getLoopMode()
+            transport.setLoopMode()
+            rb = transport.getLoopMode()
+            return rb != before, {"loop_mode": rb}, None if rb != before else "mode unchanged"
+        return False, {}, "unknown marker action %d" % a
+
+    if op == OP_WINDOW:
+        w = p[0]
+        if w > 4:
+            return False, {}, "unknown window %d" % w
+        ui.showWindow(w)
+        ui.setFocused(w)
+        rb = bool(ui.getFocused(w))
+        return rb, {"window": w, "focused": rb}, None if rb else "window not focused"
+
+    return False, {}, "unknown op 0x%02x" % op
+
+
+def _ack(session, request, op, ok, readback, error):
+    base = _runtime_dir()
+    if base is None:
+        return
+    acks = os.path.join(base, "acks")
+    try:
+        if not os.path.isdir(acks):
+            os.makedirs(acks, 0o700)
+        data = {"session": session, "request": request, "op": op, "ok": bool(ok),
+                "readback": readback, "error": error, "timestamp": time.time(),
+                "simulated": _simulated()}
+        _write_private_json(os.path.join(acks, "%07x-%06x.json" % (session, request)), data)
+    except Exception as e:
+        print("[Antigravity MCP] ACK write failed: %s" % e)
+
+
+def OnSysEx(event):
+    global _session
+    data = list(event.sysex or [])
+    if data and data[0] == 0xF0:
+        data = data[1:]
+    if data and data[-1] == 0xF7:
+        data = data[:-1]
+    if len(data) < 12 or tuple(data[:3]) != HEADER:
+        return  # not ours: leave unhandled
+    event.handled = True
+    if data[3] != PROTOCOL_VERSION or any(b > 0x7F for b in data):
+        return
+    op, session, request, payload = data[4], _u(data, 5, 4), _u(data, 9, 3), data[12:]
+    _session = session
+    try:
+        ok, readback, error = _exec(op, payload)
+    except Exception as e:  # report, never crash FL
+        ok, readback, error = False, {}, "%s: %s" % (type(e).__name__, e)
+    _ack(session, request, op, ok, readback, error)
+    UpdateTelemetry(force=True)
+
+
+# ── FL lifecycle callbacks ─────────────────────────────────────────────────
 def OnInit():
-    print("==================================================================")
-    print(f"  ANTIGRAVITY SOTA MCP CONTROLLER INITIALIZED (v{VERSION})")
-    print("  Bidirectional Telemetry: Active | 125 Mixer Tracks | Closed-Loop")
-    print("==================================================================")
+    print("[Antigravity MCP] controller v%s initialised (%s)" % (SCRIPT_VERSION, ui.getVersion()))
     device.setHasMeters()
-    ui.setHintMsg(f"Antigravity MCP {VERSION} Connected")
+    ui.setHintMsg("Antigravity MCP %s connected" % SCRIPT_VERSION)
     UpdateTelemetry(force=True)
 
 
 def OnDeInit():
-    print(f"[Antigravity MCP] Controller Deinitialized (v{VERSION})")
-    ui.setHintMsg("Antigravity MCP Disconnected")
-    try:
-        data = {
-            "version": VERSION,
-            "timestamp": time.time(),
-            "status": "DISCONNECTED"
-        }
-        with open(TELEMETRY_PATH, "w", encoding="utf-8") as f:
-            json.dump(data, f, indent=2)
-    except Exception:
-        pass
+    ui.setHintMsg("Antigravity MCP disconnected")
+    base = _runtime_dir()
+    if base is not None:
+        try:
+            _write_private_json(os.path.join(base, "telemetry.json"),
+                                {"session": _session, "timestamp": time.time(), "status": "DISCONNECTED"})
+        except Exception:
+            pass
 
 
 def OnRefresh(flags):
-    """Called by FL Studio when internal state changes (faders, mutes, tempo)."""
     UpdateTelemetry()
-
-
-def OnUpdateBeatIndicator(value):
-    """Called on each beat/bar tick for visual tempo alignment."""
-    pass
 
 
 def OnIdle():
-    """Heartbeat callback invoked during FL Studio idle loop."""
     UpdateTelemetry()
 
 
+# ── legacy CC path (no ACK; kept for external controllers) ─────────────────
 def OnMidiMsg(event):
-    if event.handled:
+    if event.handled or (event.status & 0xF0) != midi.MIDI_CONTROLCHANGE:
         return
-
-    status_type = event.status & 0xF0
-    mid_chan = event.status & 0x0F
-    cc_num = event.data1
-    val = event.data2
-
-    # Handle Control Change (0xB0)
-    if status_type == midi.MIDI_CONTROLCHANGE:
-        
-        # ─────────────────────────────────────────────────────────────
-        # CH 1 (0): Mixer Track Volume (CC 0 = Master, 1..125 = Tracks)
-        # ─────────────────────────────────────────────────────────────
-        if mid_chan == 0:
-            track_id = min(cc_num, 125)
-            vol_norm = val / 127.0
-            mixer.setTrackVolume(track_id, vol_norm)
-            event.handled = True
-
-        # ─────────────────────────────────────────────────────────────
-        # CH 2 (1): Mixer Track Panning (-1.0 to 1.0, 64 center)
-        # ─────────────────────────────────────────────────────────────
-        elif mid_chan == 1:
-            track_id = min(cc_num, 125)
-            pan_norm = (val - 64) / 64.0
-            mixer.setTrackPan(track_id, pan_norm)
-            event.handled = True
-
-        # ─────────────────────────────────────────────────────────────
-        # CH 3 (2): Mixer Track Mute
-        # ─────────────────────────────────────────────────────────────
-        elif mid_chan == 2:
-            track_id = min(cc_num, 125)
-            mixer.muteTrack(track_id, 1 if val > 64 else 0)
-            event.handled = True
-
-        # ─────────────────────────────────────────────────────────────
-        # CH 4 (3): Mixer Track Solo
-        # ─────────────────────────────────────────────────────────────
-        elif mid_chan == 3:
-            track_id = min(cc_num, 125)
-            mixer.soloTrack(track_id, 1 if val > 64 else 0)
-            event.handled = True
-
-        # ─────────────────────────────────────────────────────────────
-        # CH 5 (4): Mixer Track Stereo Separation (-1.0 to 1.0)
-        # ─────────────────────────────────────────────────────────────
-        elif mid_chan == 4:
-            track_id = min(cc_num, 125)
-            sep_norm = (val - 64) / 64.0
-            mixer.setStereoSep(track_id, sep_norm)
-            event.handled = True
-
-        # ─────────────────────────────────────────────────────────────
-        # CH 6 (5): Focused Plugin Macros & TB-303 Cutoff/Resonance
-        # ─────────────────────────────────────────────────────────────
-        elif mid_chan == 5:
-            cur_chan = channels.channelNumber()
-            param_idx = cc_num
-            val_norm = val / 127.0
-            plugins.setParamValue(val_norm, param_idx, cur_chan)
-            event.handled = True
-
-        # ─────────────────────────────────────────────────────────────
-        # CH 7 (6): Channel Rack Control (Select, Mute, Solo)
-        # ─────────────────────────────────────────────────────────────
-        elif mid_chan == 6:
-            chan_count = channels.channelCount()
-            if cc_num < chan_count:
-                # CC 0..15: Select and focus channel
-                channels.selectOneChannel(cc_num)
-                event.handled = True
-            elif 16 <= cc_num < 16 + chan_count:
-                # CC 16..31: Mute channel
-                c_idx = cc_num - 16
-                channels.muteChannel(c_idx, 1 if val > 64 else 0)
-                event.handled = True
-            elif 32 <= cc_num < 32 + chan_count:
-                # CC 32..47: Solo channel
-                c_idx = cc_num - 32
-                channels.soloChannel(c_idx, 1 if val > 64 else 0)
-                event.handled = True
-
-        # ─────────────────────────────────────────────────────────────
-        # CH 8 (7): Pattern & Arrangement Marker Navigation
-        # ─────────────────────────────────────────────────────────────
-        elif mid_chan == 7:
-            if cc_num == 1:
-                # Jump to previous marker
-                transport.markerJump(-1)
-                event.handled = True
-            elif cc_num == 2:
-                # Jump to next marker
-                transport.markerJump(1)
-                event.handled = True
-            elif cc_num == 3:
-                # Toggle Pattern vs Song Mode (0 = Pattern, 127 = Song)
-                transport.setLoopMode()
-                event.handled = True
-            elif cc_num == 4:
-                # Select Pattern index
-                target_pat = max(1, min(val, 999))
-                patterns.jumpToPattern(target_pat)
-                event.handled = True
-
-        # ─────────────────────────────────────────────────────────────
-        # CH 9 (8): Direct Sidechain Routing (CC = Source, Val = Target)
-        # ─────────────────────────────────────────────────────────────
-        elif mid_chan == 8:
-            src_track = min(cc_num, 125)
-            dst_track = min(val, 125)
-            # Route as sidechain (value 2 = sidechain send, value 1 = normal send)
-            mixer.setRouteTo(src_track, dst_track, 2)
-            ui.setHintMsg(f"Sidechain Send: Track {src_track} -> Track {dst_track}")
-            event.handled = True
-
-        # ─────────────────────────────────────────────────────────────
-        # CH 10 (9): Mixer Track Focus & Arming (CC = Track ID)
-        # ─────────────────────────────────────────────────────────────
-        elif mid_chan == 9:
-            track_id = min(cc_num, 125)
-            if val == 0:
-                mixer.setTrackNumber(track_id)
-                ui.setHintMsg(f"Selected Mixer Track {track_id}")
-            elif val > 64:
-                mixer.armTrack(track_id)
-                ui.setHintMsg(f"Armed Mixer Track {track_id}")
-            event.handled = True
-
-        # ─────────────────────────────────────────────────────────────
-        # CH 11 (10): DAW Window Visibility & Navigation
-        # CC 0 = Mixer, CC 1 = Channel Rack, CC 2 = Playlist, CC 3 = Piano Roll, CC 4 = Browser
-        # ─────────────────────────────────────────────────────────────
-        elif mid_chan == 10:
-            wid_map = {
-                0: midi.widMixer,
-                1: midi.widChannelRack,
-                2: midi.widPlaylist,
-                3: midi.widPianoRoll,
-                4: midi.widBrowser,
-            }
-            if cc_num in wid_map:
-                target_wid = wid_map[cc_num]
-                ui.showWindow(target_wid)
-                ui.setFocused(target_wid)
-                event.handled = True
-
-        # ─────────────────────────────────────────────────────────────
-        # CH 16 (15): Global Master Transport, Undo & Routing
-        # ─────────────────────────────────────────────────────────────
-        elif mid_chan == 15:
-            if cc_num == 10:  # Play / Pause
-                if val > 64:
-                    transport.start()
-                else:
-                    transport.stop()
-                event.handled = True
-            elif cc_num == 11:  # Absolute Stop
-                transport.stop()
-                event.handled = True
-            elif cc_num == 12:  # Record Arm Toggle
-                transport.record()
-                event.handled = True
-            elif cc_num == 13:  # Loop Mode Toggle
-                transport.setLoopMode()
-                event.handled = True
-            elif cc_num == 14:  # Metronome
-                transport.globalTransport(midi.FPT_Metronome, 1)
-                event.handled = True
-            elif cc_num == 15:  # BPM Setting: val + 60 (e.g. 60 + 56 = 116 BPM)
-                bpm_val = (val + 60) * 1000
-                general.setBPM(bpm_val)
-                ui.setHintMsg(f"BPM set to {val + 60}")
-                event.handled = True
-            elif cc_num == 16:  # Undo
-                general.undo()
-                ui.setHintMsg("Undo")
-                event.handled = True
-            elif cc_num == 17:  # Redo
-                general.undoUp()
-                ui.setHintMsg("Redo")
-                event.handled = True
-            elif cc_num == 18:  # Sidechain Routing (Legacy fallback): data2 = send track, focused track = source
-                cur_track = mixer.trackNumber()
-                target_track = val
-                mixer.setRouteTo(cur_track, target_track, 2)
-                ui.setHintMsg(f"Sidechain Send: Track {cur_track} -> Track {target_track}")
-                event.handled = True
-            elif cc_num == 19:  # Project Save
-                transport.globalTransport(midi.FPT_Save, 1)
-                ui.setHintMsg("Project Saved")
-                event.handled = True
-
-    # Immediate telemetry sync on handled event
+    ch, cc, val = event.status & 0x0F, event.data1, event.data2
+    try:
+        _legacy_cc(event, ch, cc, val)
+    except Exception as e:
+        print("[Antigravity MCP] legacy CC error: %s" % e)
     if event.handled:
         UpdateTelemetry(force=True)
+
+
+def _legacy_cc(event, ch, cc, val):
+    n_tracks = mixer.trackCount()
+    if ch in (0, 1, 2, 3, 4, 8, 9) and cc >= n_tracks:
+        return
+    if ch == 0:
+        mixer.setTrackVolume(cc, val / 127.0)
+    elif ch == 1:
+        mixer.setTrackPan(cc, max(-1.0, (val - 64) / 63.0))
+    elif ch == 2:
+        mixer.muteTrack(cc, 1 if val > 64 else 0)
+    elif ch == 3:
+        mixer.soloTrack(cc, 1 if val > 64 else 0)
+    elif ch == 4:
+        mixer.setTrackStereoSep(cc, max(-1.0, (val - 64) / 63.0))
+    elif ch == 6:
+        group, idx = cc // 16, cc % 16
+        if group > 2 or idx >= channels.channelCount():
+            return
+        if group == 0:
+            channels.selectOneChannel(idx)
+        elif group == 1:
+            channels.muteChannel(idx, 1 if val > 64 else 0)
+        elif bool(channels.isChannelSolo(idx)) != (val > 64):
+            channels.soloChannel(idx)
+    elif ch == 7:
+        if cc in (1, 2):
+            arrangement.jumpToMarker(-1 if cc == 1 else 1, False)
+        elif cc == 3:
+            transport.setLoopMode()
+        else:
+            return
+    elif ch == 8:
+        if val >= n_tracks or val == cc:
+            return
+        mixer.setRouteTo(cc, val, True)
+        mixer.afterRoutingChanged()
+    elif ch == 9:
+        mixer.setTrackNumber(cc)
+    elif ch == 10:
+        if cc > 4:
+            return
+        ui.showWindow(cc)
+        ui.setFocused(cc)
+    elif ch == 15:
+        if cc == 10:
+            if (val > 64) != bool(transport.isPlaying()):
+                transport.start()
+        elif cc == 11:
+            transport.stop()
+        elif cc == 12:
+            transport.record()
+        elif cc == 13:
+            transport.setLoopMode()
+        elif cc == 14:
+            transport.globalTransport(midi.FPT_Metronome, 1)
+        elif cc == 15:
+            general.processRECEvent(midi.REC_Tempo, (val + 60) * 1000, midi.REC_Control | midi.REC_UpdateControl)
+        elif cc == 16:
+            general.undoUp()
+        elif cc == 17:
+            general.undoDown()
+        elif cc == 19:
+            transport.globalTransport(midi.FPT_Save, 1)
+        else:
+            return  # CC18 (route from focused track) removed: it created spurious routes
+    else:
+        return
+    event.handled = True
