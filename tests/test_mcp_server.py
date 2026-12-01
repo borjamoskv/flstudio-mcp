@@ -14,10 +14,25 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
+import antigravity_bridge  # noqa: E402
 import mcp_server  # noqa: E402
+from fl_sim import FakePort, SimulatedFL  # noqa: E402
+
+# Tests that exercise the FL bridge run against the SIMULATED FL host
+# (tests/fl_sim.py). Their results must be labelled [SIMULATED]: a simulated
+# pass is not evidence of real FL Studio integration.
+SIM_TESTS = {"test_02_transport_control", "test_03_set_tempo", "test_04_mixer_controls",
+             "test_05_sidechain_and_select", "test_06_window_toggle",
+             "test_11_run_self_test", "test_13_apply_exergic_mixer_matrix"}
 
 
 class TestFLStudioMCPServer(unittest.TestCase):
+
+    def setUp(self):
+        if self._testMethodName in SIM_TESTS:
+            self.sim = SimulatedFL()
+            self.port = FakePort(self.sim)
+            antigravity_bridge.set_bridge(antigravity_bridge.FLBridge(opener=lambda name: self.port))
 
     def test_01_health_check(self):
         """Verifies health check runs and outputs diagnostic lines."""
@@ -27,53 +42,72 @@ class TestFLStudioMCPServer(unittest.TestCase):
         self.assertIn("FL Studio App", report)
 
     def test_02_transport_control(self):
-        """Verifies transport commands and input validation."""
+        """Transport commands are verified by read-back on the (simulated) host."""
         res_play = mcp_server.fl_transport_control("play")
+        self.assertTrue(res_play.startswith("[SIMULATED]"), res_play)
         self.assertIn("PLAY", res_play)
-        
+        self.assertTrue(self.sim.state.playing)
+
+        res_redo = mcp_server.fl_transport_control("undo")
+        self.assertIn(("general.undoUp", ()), self.sim.state.calls)  # undo == undoUp
+        mcp_server.fl_transport_control("redo")
+        self.assertIn(("general.undoDown", ()), self.sim.state.calls)  # redo == undoDown
+        self.assertTrue(res_redo.startswith("[SIMULATED]"), res_redo)
+
         res_invalid = mcp_server.fl_transport_control("nonexistent_action")
         self.assertIn("Invalid action", res_invalid)
 
     def test_03_set_tempo(self):
-        """Verifies tempo range clamping between 60 and 187 BPM."""
+        """Tempo is set through REC_Tempo and read back; out-of-range values are rejected, not clamped."""
         res_normal = mcp_server.fl_set_tempo(124.0)
+        self.assertTrue(res_normal.startswith("[SIMULATED]"), res_normal)
         self.assertIn("124 BPM", res_normal)
+        self.assertEqual(self.sim.state.tempo, 124.0)
 
-        res_low = mcp_server.fl_set_tempo(40.0)
-        self.assertIn("60 BPM", res_low)
-
-        res_high = mcp_server.fl_set_tempo(250.0)
-        self.assertIn("187 BPM", res_high)
+        res_low = mcp_server.fl_set_tempo(5.0)
+        self.assertTrue(res_low.startswith("[FAIL] invalid argument"), res_low)
+        res_high = mcp_server.fl_set_tempo(900.0)
+        self.assertTrue(res_high.startswith("[FAIL] invalid argument"), res_high)
+        self.assertEqual(self.sim.state.tempo, 124.0)
 
     def test_04_mixer_controls(self):
-        """Verifies track volume, pan, mute, solo, and stereo separation."""
+        """Volume, pan, mute, solo and stereo separation change FL state and are read back."""
         v_res = mcp_server.fl_set_mixer_volume(1, 0.8)
         self.assertIn("Mixer track 1 volume set to 0.80", v_res)
+        self.assertTrue(v_res.startswith("[SIMULATED]"), v_res)
 
         p_res = mcp_server.fl_set_mixer_pan(2, -0.5)
         self.assertIn("panning set to -0.50", p_res)
+        self.assertAlmostEqual(self.sim.state.pan[2], -0.5, places=5)
 
         m_res = mcp_server.fl_mute_track(3, True)
         self.assertIn("Muted", m_res)
+        self.assertTrue(self.sim.state.muted[3])
 
         s_res = mcp_server.fl_solo_track(4, True)
         self.assertIn("Soloed", s_res)
+        self.assertTrue(self.sim.state.solo[4])
 
         sep_res = mcp_server.fl_set_mixer_stereo_separation(5, 0.5)
         self.assertIn("stereo separation", sep_res)
+        self.assertAlmostEqual(self.sim.state.sep[5], 0.5, places=5)
 
     def test_05_sidechain_and_select(self):
-        """Verifies sidechain routing and track selection."""
+        """Sidechain creates exactly one route; selection is read back."""
         sc_res = mcp_server.fl_setup_sidechain(1, 2)
         self.assertIn("Track 01 ===> Track 02", sc_res)
+        self.assertTrue(sc_res.startswith("[SIMULATED]"), sc_res)
+        self.assertIn((1, 2), self.sim.state.routes)
 
         sel_res = mcp_server.fl_select_mixer_track(10)
         self.assertIn("track 10 selected", sel_res)
+        self.assertEqual(self.sim.state.focused, 10)
 
     def test_06_window_toggle(self):
-        """Verifies window toggling for mixer, playlist, piano roll, channel rack."""
+        """Window focus is verified with ui.getFocused."""
         w_res = mcp_server.fl_toggle_window("mixer")
-        self.assertIn("window 'mixer' focus/toggle executed", w_res)
+        self.assertIn("window 'mixer' focus", w_res)
+        self.assertTrue(w_res.startswith("[SIMULATED]"), w_res)
 
         w_inv = mcp_server.fl_toggle_window("invalid_window")
         self.assertIn("Unknown window", w_inv)
@@ -119,13 +153,20 @@ class TestFLStudioMCPServer(unittest.TestCase):
         self.assertIn("SyntaxError", res)
 
     def test_11_run_self_test(self):
-        """Verifies system-wide automated self test returns ALL_SYSTEMS_GO."""
+        """Self-test reports canonical states; with a simulated host it must NOT claim ALL_SYSTEMS_GO."""
         test_summary = mcp_server.fl_run_self_test()
-        self.assertEqual(test_summary["overall_status"], "ALL_SYSTEMS_GO")
-        self.assertEqual(test_summary["tests"]["coremidi_port"], "ONLINE")
-        self.assertIn("PASSED", test_summary["tests"]["binary_inspector"])
-        self.assertIn("PASSED", test_summary["tests"]["dissonance_calculator"])
-        self.assertIn("PASSED", test_summary["tests"]["bounces_catalog"])
+        canonical = {"PASS_VERIFIED", "FAIL", "BLOCKED", "UNSUPPORTED", "SIMULATED", "NOT_TESTED"}
+        for name, entry in test_summary["tests"].items():
+            self.assertIn(entry["status"], canonical, name)
+        self.assertNotEqual(test_summary["overall_status"], "ALL_SYSTEMS_GO")
+        self.assertEqual(test_summary["tests"]["midi_port"]["status"], "PASS_VERIFIED")
+        self.assertEqual(test_summary["tests"]["fl_bridge_handshake"]["status"], "SIMULATED")
+        self.assertEqual(test_summary["tests"]["dissonance_calculator"]["status"], "PASS_VERIFIED")
+        self.assertEqual(test_summary["tests"]["bounces_catalog"]["status"], "PASS_VERIFIED")
+        if test_summary["status_counts"].get("FAIL"):
+            self.assertEqual(test_summary["overall_status"], "DEGRADED")
+        else:
+            self.assertEqual(test_summary["overall_status"], "SIMULATED")
 
     def test_12_headless_audio_preview(self):
         """Verifies pure Python headless audio preview synthesis."""
@@ -138,7 +179,9 @@ class TestFLStudioMCPServer(unittest.TestCase):
     def test_13_apply_exergic_mixer_matrix(self):
         """Verifies injection of complete 7-track mixing matrix via MIDI."""
         res = mcp_server.fl_apply_exergic_mixer_matrix()
+        self.assertTrue(res.startswith("[SIMULATED]"), res[:300])
         self.assertIn("Successfully applied C5-REAL Exergic Mixer Matrix", res)
+        self.assertIn("(24/24 mutations verified)", res)
         self.assertIn("Maceo Kick DSP", res)
         self.assertIn("Minimoog Sub-Bass", res)
 
