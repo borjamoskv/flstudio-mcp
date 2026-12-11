@@ -59,6 +59,6 @@ Si cambias las declaraciones, regenera el índice con `python3 scripts/tool_cata
 
 El archivo [LICENSE](LICENSE) establece un régimen de licencia dual con condiciones diferenciadas para usos comerciales y no comerciales. Revisa el texto completo antes de reutilizar o distribuir el proyecto. Comprueba los permisos de cada muestra y pieza audiovisual por separado.
 
-El directorio de vídeo contiene material de producción con scripts propios. Para trabajar solo con el catálogo basta con el archivo del servidor, el generador y la documentación.
+La [guía de exportación](docs/source-export.md) permite obtener un ZIP del puente sin el material de vídeo e identifica los siete programas que lo necesitan. Para trabajar solo con el catálogo basta con el archivo del servidor, el generador y la documentación.
 
 [Política de seguridad](SECURITY.md) · [Criterios de validación](AGENTS.md)
