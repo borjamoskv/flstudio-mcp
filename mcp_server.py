@@ -14,20 +14,23 @@ Aligned with:
 - Live AppleScript Window & Export Automation
 """
 
-import sys
-import json
-import os
-import time
 import ast
+import asyncio
+import json
+import logging
 import math
+import os
 import struct
 import subprocess
-import logging
+import sys
+import time
 from pathlib import Path
-from typing import List, Dict, Optional, Any, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import mido
-from mcp.server.fastmcp import FastMCP
+
+from fl_club import bridge as club
+from fl_club import neural
 
 # ═══════════════════════════════════════════════════════════════
 # Paths & Invariants
@@ -68,7 +71,7 @@ logger = logging.getLogger("FLStudio-MCP")
 # ═══════════════════════════════════════════════════════════════
 # Initialize FastMCP Server
 # ═══════════════════════════════════════════════════════════════
-mcp = FastMCP("FLStudio-MCP-Bridge")
+mcp = club.FastMCP("FLStudio-MCP-Bridge")
 VERSION = "21.0-HYPER-SPATIAL-CONTINUUM"
 
 
@@ -3159,16 +3162,279 @@ def fl_rae_produce_andras_lindstrom_balearic_opener(
     )
 
 
+# FL-Club · archivos, diagnóstico e inferencia
+@mcp.tool()
+async def fl_club_estado() -> dict[str, Any]:
+    """Diagnostica el SDK, FFmpeg, el puerto y la telemetría de FL sin enviar órdenes MIDI."""
+    return await club.estado(sys.modules[__name__])
+
+
+@mcp.tool()
+async def fl_club_swarm(
+    pistas: str,
+    perfil: str,
+    destino: str,
+    bombo: str,
+    bajo: str,
+    referencia: str | None = None,
+    mantener: bool = False,
+    lufs: float = -12.0,
+    corte_hz: int = 120,
+) -> dict[str, Any]:
+    """Produce una entrega con análisis técnicos en paralelo. Bombo y bajo son dos nombres WAV exactos del perfil. Referencia opcional en la sesión. Usa un destino nuevo. mantener=true conserva los niveles relativos."""
+    entrada = club.inside(pistas), club.inside(perfil)
+    if not -24 <= lufs <= -7 or not (corte_hz == 0 or 30 <= corte_hz <= 180):
+        raise club.ErrorDeUso("Usa de −24 a −7 LUFS y un corte de 0 o de 30 a 180 Hz.")
+    ref = club.inside(referencia) if referencia is not None else None
+    if ref is not None and (not ref.is_file() or ref.suffix.lower() != ".wav"):
+        raise club.ErrorDeUso("La referencia debe ser un archivo WAV de la sesión.")
+    info = json.loads(
+        await club.run(
+            "swarm_club.py",
+            entrada,
+            destino,
+            "--bombo",
+            bombo,
+            "--bajo",
+            bajo,
+            "--lufs",
+            lufs,
+            "--corte",
+            corte_hz,
+            *(["--referencia", ref] if ref else []),
+            *(["--mantener"] if mantener else []),
+            validar=(*entrada, bombo, bajo),
+        )
+    )
+    return {**info, "destino": destino}
+
+
+@mcp.tool()
+async def fl_club_producir(
+    pistas: str,
+    perfil: str,
+    destino: str,
+    mantener: bool = False,
+    lufs: float = -12.0,
+    corte_hz: int = 120,
+) -> dict[str, Any]:
+    """Procesa los WAV del perfil en una carpeta nueva. Balance RMS, pistas separadas, premáster, A/B, máster PCM24 y control técnico. mantener=true conserva los niveles relativos. Sin modelos externos ni cambios en FL."""
+    entrada = club.inside(pistas), club.inside(perfil)
+    info = json.loads(
+        await club.run(
+            "produccion.py",
+            ("producir", *entrada),
+            destino,
+            "--lufs",
+            lufs,
+            "--corte",
+            corte_hz,
+            *(["--mantener"] if mantener else []),
+            validar=entrada,
+        )
+    )
+    return {"destino": destino, **info}
+
+
+@mcp.tool()
+async def fl_club_control(
+    mezcla: str, master: str, aportes: str, perfil: str, corte_hz: int = 120
+) -> dict[str, Any]:
+    """Revisa los WAV de disco sin escribir. Suma de pistas float32 frente a premáster float32, LUFS, pico real y cancelación de graves al pasar a mono. Lee correcto, errores y avisos."""
+    entrada = club.inside(aportes), club.inside(perfil)
+    return json.loads(
+        await club.run(
+            "produccion.py",
+            ("control", club.inside(mezcla), club.inside(master), *entrada),
+            None,
+            "--corte",
+            corte_hz,
+            validar=entrada,
+        )
+    )
+
+
+@mcp.tool()
+def fl_club_rae() -> dict[str, Any]:
+    """Consulta las fichas del catálogo RAE para mezcla. No prueba plugins ni toca el DAW."""
+    names = [
+        "Fruity Balance",
+        "Fruity Parametric EQ 2",
+        "Fruity Limiter",
+        "Fruity Reeverb 2",
+        "Maximus",
+    ]
+    items = []
+    for name in names:
+        doc = fl_rae_reverse_engineer_plugin(plugin_name=name)
+        items.append(
+            {
+                "plugin": name,
+                "catalogo": doc.get("status"),
+                "parametros_documentados": doc.get("rae_specification", {}).get(
+                    "parametros_clave"
+                ),
+            }
+        )
+    return {"validacion_dsp": False, "plugins": items}
+
+
+@mcp.tool()
+async def fl_club_midi(
+    archivo: str, destino: str, bpm: float = 126, semitonos: int = 0
+) -> dict[str, Any]:
+    """Crea un MIDI común y otros por canal. No abre FL Studio."""
+    return json.loads(
+        await club.run(
+            "midi_fl.py",
+            (club.inside(archivo),),
+            destino,
+            "--bpm",
+            bpm,
+            "--semitonos",
+            semitonos,
+        )
+    )
+
+
+@mcp.tool()
+async def fl_club_balance(
+    pistas: str, perfil: str, destino: str, mantener: bool = False
+) -> dict[str, Any]:
+    """Balance RMS por reglas. Escribe Aportes y Mezcla en un destino nuevo."""
+    entrada = club.inside(pistas), club.inside(perfil)
+    return json.loads(
+        await club.run(
+            "mezcla_fl.py",
+            entrada,
+            destino,
+            *(["--mantener"] if mantener else []),
+            validar=entrada,
+        )
+    )
+
+
+@mcp.tool()
+async def fl_club_master(
+    mezcla: str, destino: str, lufs: float = -12.0, corte_hz: int = 100
+) -> dict[str, Any]:
+    """Crea máster local y A/B igualado. Requiere FFmpeg. Sin modelos externos."""
+    return json.loads(
+        await club.run(
+            "master_local.py",
+            (club.inside(mezcla),),
+            destino,
+            "--lufs",
+            lufs,
+            "--corte",
+            corte_hz,
+        )
+    )
+
+
+@mcp.tool()
+async def fl_club_phrase(
+    destino: str,
+    bpm: int = 126,
+    semilla: int = 42,
+    compases: int = 48,
+    pasos: int = 1000,
+    cuda: bool = False,
+    sin_red: bool = True,
+) -> dict[str, Any]:
+    """Ejecuta PhraseLDM y PhraseVAE. Usa pesos locales por defecto. sin_red=false permite descargar pesos verificados."""
+    if not (30 <= bpm <= 300 and 10 <= compases <= 128 and 2 <= pasos <= 1000):
+        raise club.ErrorDeUso(
+            "Se requieren 30–300 BPM, 10–128 compases y 2–1000 pasos."
+        )
+    datos = json.loads(
+        await club.run(
+            "generar_phrase.py",
+            (club.get("CLUB_PHRASE_REPO"),),
+            destino,
+            "--bpm",
+            bpm,
+            "--semilla",
+            semilla,
+            "--compases",
+            compases,
+            "--pasos",
+            pasos,
+            "--dispositivo",
+            "cuda" if cuda else "cpu",
+            *(["--sin-red"] if sin_red else []),
+            python=club.get("CLUB_PHRASE_PYTHON"),
+        )
+    )
+    return {"destino": destino, "midi": str(Path(destino) / "idea.mid"), **datos}
+
+
+@mcp.tool()
+async def fl_club_ito(
+    mezcla: str,
+    referencia: str,
+    destino: str,
+    pasos: int = 5,
+    ejecutar: bool = False,
+    cuda: bool = False,
+    sin_red: bool = True,
+) -> dict[str, Any]:
+    """Prepara ITO-Master de Sony. ejecutar=true procesa audio con fines no comerciales y audita la salida. Usa 0 pasos para transferencia o al menos 2 para optimizar."""
+    if pasos < 0 or pasos == 1:
+        raise club.ErrorDeUso("Elige 0 o al menos 2 pasos.")
+    nota = await club.run(
+        "ito_fl.py",
+        (club.get("CLUB_ITO_REPO"), club.inside(mezcla), club.inside(referencia)),
+        destino,
+        "--pasos",
+        pasos,
+        "--dispositivo",
+        "cuda" if cuda else "cpu",
+        *(["--ejecutar"] if ejecutar else []),
+        *(["--sin-red"] if sin_red else []),
+        python=club.get("CLUB_ITO_PYTHON") if ejecutar else sys.executable,
+    )
+    if not ejecutar:
+        return {"estado": "PREPARADO", "destino": destino, "nota": nota.strip()}
+    return await asyncio.to_thread(neural.informe_ito, destino, pasos)
+
+
+@mcp.tool()
+async def fl_club_neural_swarm(
+    destino: str,
+    mezcla: str,
+    referencia: str,
+    bpm: int = 126,
+    semilla: int = 42,
+    compases: int = 48,
+    pasos_phrase: int = 1000,
+    pasos_ito: int = 5,
+    cuda: bool = False,
+    sin_red: bool = True,
+) -> dict[str, Any]:
+    """Ejecuta PhraseLDM y Sony ITO-Master en paralelo para investigación no comercial. Entrega MIDI por canal y una audición independiente. ITO procesa el WAV indicado. Revisa el estado de cada rama."""
+    return await neural.ejecutar(
+        fl_club_phrase,
+        fl_club_ito,
+        fl_club_midi,
+        destino=destino,
+        mezcla=mezcla,
+        referencia=referencia,
+        bpm=bpm,
+        semilla=semilla,
+        compases=compases,
+        pasos_phrase=pasos_phrase,
+        pasos_ito=pasos_ito,
+        cuda=cuda,
+        sin_red=sin_red,
+    )
+
+
 # ═══════════════════════════════════════════════════════════════
 # ENTRY POINT
 # ═══════════════════════════════════════════════════════════════
 if __name__ == "__main__":
-    logger.info("Starting FL Studio SOTA MCP Server v21.0 Hyper-Spatial Continuum on stdio transport…")
+    logger.info(
+        "Starting FL Studio SOTA MCP Server v21.0 Hyper-Spatial Continuum on stdio transport…"
+    )
     mcp.run()
-
-
-
-
-
-
-

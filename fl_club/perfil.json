@@ -1,0 +1,16 @@
+{
+  "inicio_s": 0.0,
+  "duracion_s": 15.2380952381,
+  "ancla": "01_Bombo.wav",
+  "limite_db": 3.0,
+  "pistas": {
+    "01_Bombo.wav": 0,
+    "02_Bajo.wav": -2,
+    "03_Palmas.wav": -12,
+    "04_Charles.wav": -13,
+    "05_Percusion.wav": -14,
+    "06_Acordes.wav": -9,
+    "07_Melodia.wav": -8,
+    "08_Efectos.wav": -16
+  }
+}
