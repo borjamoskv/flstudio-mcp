@@ -1,6 +1,6 @@
 # Herramientas de FL Studio MCP
 
-Se encontraron **110 declaraciones** en [mcp_server.py](../mcp_server.py).
+Se encontraron **111 declaraciones** en [mcp_server.py](../mcp_server.py).
 Este índice estático documenta los parámetros de las funciones de nivel superior
 decoradas con `@mcp.tool()`. La disponibilidad depende del entorno y del cliente MCP.
 Cada nombre enlaza con la definición y sus valores por defecto.
@@ -28,6 +28,7 @@ Para regenerar el índice, ejecuta `python3 scripts/tool_catalog.py` desde la ra
 | [`fl_club_master`](../mcp_server.py#L3322) | `mezcla`, `destino` | `lufs`, `corte_hz` |
 | [`fl_club_midi`](../mcp_server.py#L3287) | `archivo`, `destino` | `bpm`, `semitonos` |
 | [`fl_club_neural_swarm`](../mcp_server.py#L3407) | `destino`, `mezcla`, `referencia` | `bpm`, `semilla`, `compases`, `pasos_phrase`, `pasos_ito`, `cuda`, `sin_red` |
+| [`fl_club_nueve`](../mcp_server.py#L3438) | `destino` | `semilla`, `pasos`, `lufs`, `midi` |
 | [`fl_club_phrase`](../mcp_server.py#L3340) | `destino` | `bpm`, `semilla`, `compases`, `pasos`, `cuda`, `sin_red` |
 | [`fl_club_producir`](../mcp_server.py#L3217) | `pistas`, `perfil`, `destino` | `mantener`, `lufs`, `corte_hz` |
 | [`fl_club_rae`](../mcp_server.py#L3262) | — | — |

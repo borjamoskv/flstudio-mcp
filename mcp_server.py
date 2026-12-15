@@ -3434,6 +3434,50 @@ async def fl_club_neural_swarm(
     )
 
 
+@mcp.tool()
+async def fl_club_nueve(
+    destino: str,
+    semilla: int = 1731,
+    pasos: int = 256,
+    lufs: float = -10.5,
+    midi: str | None = None,
+) -> dict[str, Any]:
+    """Produce Contraluz a 126 BPM con nueve agentes, 14 pistas WAV, MIDI, mezcla, master PCM24 y control técnico. Usa PhraseLDM local en CPU o adapta un MIDI de la sesión. Selecciona un destino nuevo."""
+    if not 0 <= semilla < 2**31 or not 2 <= pasos <= 1000 or not -18 <= lufs <= -9:
+        raise club.ErrorDeUso(
+            "Se requieren una semilla de 0 a 2147483647, entre 2 y 1000 pasos y un objetivo de −18 a −9 LUFS."
+        )
+    if midi is not None:
+        fuente = club.inside(midi)
+        if not fuente.is_file() or fuente.suffix.lower() not in {".mid", ".midi"}:
+            raise club.ErrorDeUso(
+                "Elige un archivo MIDI existente dentro de la sesión."
+            )
+        opciones = ["--midi", fuente]
+    else:
+        opciones = [
+            "--repo-phrase",
+            club.get("CLUB_PHRASE_REPO"),
+            "--python-phrase",
+            club.get("CLUB_PHRASE_PYTHON"),
+        ]
+    datos = json.loads(
+        await club.run(
+            "lanzar_nueve.py",
+            (),
+            destino,
+            "--semilla",
+            semilla,
+            "--pasos",
+            pasos,
+            "--lufs",
+            lufs,
+            *opciones,
+        )
+    )
+    return {"destino": destino, **datos}
+
+
 # ═══════════════════════════════════════════════════════════════
 # ENTRY POINT
 # ═══════════════════════════════════════════════════════════════
