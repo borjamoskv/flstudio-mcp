@@ -83,7 +83,8 @@ _outport = None
 def get_midi_port():
     """Lazily opens a virtual CoreMIDI port. Returns None on failure."""
     global _outport
-    if _outport is None:
+    if _outport is None or _outport.closed:
+        _outport = None
         try:
             _outport = mido.open_output("Antigravity MCP Out", virtual=True)
             logger.info("Established virtual CoreMIDI port 'Antigravity MCP Out'")
@@ -297,8 +298,7 @@ def fl_set_mixer_stereo_separation(track_id: int, separation: float) -> str:
 def fl_setup_sidechain(source_track: int, target_track: int) -> str:
     """
     Routes source_track as a sidechain send into target_track in FL Studio.
-    Sends direct sidechain signal via Hardware Controller Channel 9 (mid_chan 8)
-    and fallback Channel 16 CC 18.
+    Sends one direct request on MIDI channel 9 with the specified source and destination.
     """
     port = get_midi_port()
     if not port:
@@ -307,10 +307,8 @@ def fl_setup_sidechain(source_track: int, target_track: int) -> str:
     src = max(0, min(125, int(source_track)))
     dst = max(0, min(125, int(target_track)))
 
-    # Direct routing on Channel 8: CC = source_track, value = target_track
+    # Legacy CC 18 uses the focused track as source and would create a second send.
     port.send(mido.Message('control_change', channel=8, control=src, value=dst))
-    # Legacy fallback on Channel 15, CC 18
-    port.send(mido.Message('control_change', channel=15, control=18, value=dst))
 
     logger.info("Sidechain routed: Track %02d ===> Track %02d", src, dst)
     return f"Sidechain routed: Track {src:02d} ===> Track {dst:02d}."
@@ -3167,6 +3165,12 @@ def fl_rae_produce_andras_lindstrom_balearic_opener(
 async def fl_club_estado() -> dict[str, Any]:
     """Diagnostica el SDK, FFmpeg, el puerto y la telemetría de FL sin enviar órdenes MIDI."""
     return await club.estado(sys.modules[__name__])
+
+
+@mcp.tool()
+async def fl_club_verificar_midi(enviar_prueba: bool = False) -> dict[str, Any]:
+    """Verifica el enlace local de FL. Con enviar_prueba=true, transporte parado y controlador compatible, solicita un eco de cuatro CC de diagnóstico en el canal 15. No reproduce audio."""
+    return await club.verificar_midi(sys.modules[__name__], enviar_prueba)
 
 
 @mcp.tool()

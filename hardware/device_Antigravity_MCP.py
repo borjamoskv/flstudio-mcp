@@ -2,31 +2,53 @@
 # deviceNameMatches=Antigravity MCP Out, Antigravity*
 # url=https://github.com/borjamoskv/antigravity-mcp-flstudio
 #
-# Antigravity SOTA MCP Bi-Directional Controller for FL Studio 2025 (v8.0)
+# Antigravity SOTA MCP Bi-Directional Controller for FL Studio 2025 (v8.1)
 # Comprehensive Hardware & AI Telemetry Engine supporting 125 mixer tracks,
 # Real-Time Closed-Loop Telemetry Stream, Direct Sidechain Routing,
 # Track Focus & Arming, Window Navigation, Channel Rack, Transport, and Macro Modulation.
 
 import json
 import time
-import mixer
-import channels
-import patterns
-import transport
-import general
-import ui
-import device
-import plugins
-import midi
 
-VERSION = "8.0-SOTA"
+import channels
+import device
+import general
+import midi
+import mixer
+import patterns
+import plugins
+import transport
+import ui
+
+VERSION = "8.1"
 TELEMETRY_PATH = "/tmp/antigravity_fl_telemetry.json"
 _last_telemetry_time = 0.0
+_last_warning_time = None
+_probe_bytes = []
+_probe_start = 0.0
+_last_probe = None
+
+
+def _receive_probe(control, value):
+    """Reserve CC 116–119 on channel 15 for a diagnostic round trip only."""
+    global _probe_start, _last_probe
+    now = time.monotonic()
+    if control == 116:
+        _probe_bytes.clear()
+        _probe_start = now
+    if control != 116 + len(_probe_bytes) or now - _probe_start > 1.0:
+        _probe_bytes.clear()
+        return
+    _probe_bytes.append(value)
+    if len(_probe_bytes) == 4:
+        _last_probe = {"values": list(_probe_bytes), "timestamp": time.time()}
+        _probe_bytes.clear()
+        UpdateTelemetry(force=True)
 
 
 def UpdateTelemetry(force=False):
     """Writes real-time closed-loop DAW telemetry for the Antigravity MCP server."""
-    global _last_telemetry_time
+    global _last_telemetry_time, _last_warning_time
     now = time.time()
     if not force and (now - _last_telemetry_time < 0.5):
         return
@@ -39,6 +61,8 @@ def UpdateTelemetry(force=False):
 
         data = {
             "version": VERSION,
+            "probe_protocol": "cc116-119-v1" if hasattr(transport, "isPlaying") and hasattr(transport, "isRecording") else None,
+            "last_probe": _last_probe,
             "timestamp": now,
             "iso_time": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(now)),
             "bpm": cur_bpm,
@@ -54,12 +78,17 @@ def UpdateTelemetry(force=False):
             "status": "LIVE_DAW_CONNECTED"
         }
         with open(TELEMETRY_PATH, "w", encoding="utf-8") as f:
-            json.dump(data, f, indent=2)
-    except Exception:
-        pass
+            f.write(json.dumps(data, indent=2))
+    except (AttributeError, OSError, TypeError, ValueError, RuntimeError, OverflowError) as exc:
+        if _last_warning_time is None or now - _last_warning_time >= 30:
+            print(f"[Antigravity MCP] Telemetry write failed: {exc}")
+            _last_warning_time = now
 
 
 def OnInit():
+    global _last_probe
+    _probe_bytes.clear()
+    _last_probe = None
     print("==================================================================")
     print(f"  ANTIGRAVITY SOTA MCP CONTROLLER INITIALIZED (v{VERSION})")
     print("  Bidirectional Telemetry: Active | 125 Mixer Tracks | Closed-Loop")
@@ -79,9 +108,9 @@ def OnDeInit():
             "status": "DISCONNECTED"
         }
         with open(TELEMETRY_PATH, "w", encoding="utf-8") as f:
-            json.dump(data, f, indent=2)
-    except Exception:
-        pass
+            f.write(json.dumps(data, indent=2))
+    except (OSError, ValueError, TypeError) as exc:
+        print(f"[Antigravity MCP] Disconnect report failed: {exc}")
 
 
 def OnRefresh(flags):
@@ -91,7 +120,6 @@ def OnRefresh(flags):
 
 def OnUpdateBeatIndicator(value):
     """Called on each beat/bar tick for visual tempo alignment."""
-    pass
 
 
 def OnIdle():
@@ -110,6 +138,10 @@ def OnMidiMsg(event):
 
     # Handle Control Change (0xB0)
     if status_type == midi.MIDI_CONTROLCHANGE:
+        if mid_chan == 14 and 116 <= cc_num <= 119:
+            event.handled = True
+            _receive_probe(cc_num, val)
+            return
         
         # ─────────────────────────────────────────────────────────────
         # CH 1 (0): Mixer Track Volume (CC 0 = Master, 1..125 = Tracks)

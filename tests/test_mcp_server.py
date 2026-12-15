@@ -1,38 +1,133 @@
-#!/usr/bin/env python3
 """
 Unit and integration tests for Antigravity FL Studio Native MCP Server (v7.5 SOTA).
 Validates MIDI dispatch, AST safety verification, binary header reverse engineering,
 centralized bounce cataloging, and self-test attestation.
 """
 
+import os
+import subprocess
 import sys
 import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
+
+from mido.ports import BaseOutput
 
 # Add project root to sys.path
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
-import mcp_server  # noqa: E402
+import mcp_server
+from fl_club.estado_fl import diagnosticar
+
+
+class MemoryMidiOutput(BaseOutput):
+    """Keep Mido's validation and capture exactly what the driver would send."""
+
+    def _open(self):
+        self.packets = []
+
+    def _send(self, message):
+        self.packets.append(tuple(message.bytes()))
+
+
+@unittest.skipUnless(
+    os.environ.get("FL_MCP_LIVE_MIDI") == "1",
+    "Set FL_MCP_LIVE_MIDI=1 on the FL Studio host with the controller enabled.",
+)
+class TestLiveFLStudio(unittest.TestCase):
+    def test_midi_port_and_telemetry(self):
+        """Check the real port and controller heartbeat without sending commands."""
+        with patch.object(mcp_server, "_outport", None):
+            port = mcp_server.get_midi_port()
+            self.assertIsNotNone(port, "Could not open Antigravity MCP Out")
+            self.addCleanup(port.close)
+            self.assertFalse(port.closed)
+            report = diagnosticar(mcp_server)
+            self.assertEqual(report["estado"], "TELEMETRIA_ACTIVA", report)
+            self.assertTrue(report["recibe_telemetria"])
 
 
 class TestFLStudioMCPServer(unittest.TestCase):
+    def setUp(self):
+        self.port = self.enterContext(MemoryMidiOutput("Antigravity MCP Out"))
+        self.enterContext(patch.object(mcp_server, "_outport", None))
+        self.open_output = self.enterContext(
+            patch.object(mcp_server.mido, "open_output", return_value=self.port)
+        )
+        # Simulate the macOS process query with FL Studio closed. The wrapper
+        # applies only to the server, so subprocess calls by DSP modules are real.
+        commands = self.enterContext(
+            patch.object(mcp_server, "subprocess", wraps=subprocess)
+        )
+        self.osascript = commands.check_output
+        self.osascript.return_value = "false"
+
+    def test_unavailable_applescript(self):
+        self.osascript.side_effect = FileNotFoundError("osascript")
+        status = mcp_server.fl_query_daw_window_state()
+        self.assertIn("AppleScript inspection failed", status["error"])
+        self.assertNotIn("fl_studio_running", status)
+        self.assertEqual(self.port.packets, [])
+
+    def test_unavailable_midi_port(self):
+        self.open_output.side_effect = OSError("No MIDI device")
+        self.assertIn("CoreMIDI Port: OFFLINE", mcp_server.fl_health_check())
+        for action, args in [
+            (mcp_server.fl_transport_control, ("play",)),
+            (mcp_server.fl_set_tempo, (124,)),
+            (mcp_server.fl_set_mixer_volume, (1, 0.8)),
+            (mcp_server.fl_setup_sidechain, (1, 2)),
+            (mcp_server.fl_select_mixer_track, (10,)),
+            (mcp_server.fl_apply_exergic_mixer_matrix, ()),
+        ]:
+            with self.subTest(action=action.__name__):
+                self.assertEqual(action(*args), "Error: Could not open MIDI port.")
+        self.assertEqual(self.port.packets, [])
+
+    def test_closed_midi_port_is_replaced_once(self):
+        self.assertIs(mcp_server.get_midi_port(), self.port)
+        self.port.close()
+        with MemoryMidiOutput("Antigravity MCP Out") as replacement:
+            self.open_output.return_value = replacement
+            self.assertIn("124 BPM", mcp_server.fl_set_tempo(124))
+            self.assertIs(mcp_server.get_midi_port(), replacement)
+            self.assertEqual(replacement.packets, [(0xBF, 15, 64)])
+        self.assertEqual(self.open_output.call_count, 2)
+        self.assertEqual(self.port.packets, [])
+
+    def test_failed_midi_reopen_reports_offline_and_allows_retry(self):
+        self.assertIs(mcp_server.get_midi_port(), self.port)
+        self.port.close()
+        self.open_output.side_effect = OSError("MIDI backend unavailable")
+        self.assertIn("CoreMIDI Port: OFFLINE", mcp_server.fl_health_check())
+        self.assertIsNone(mcp_server._outport)
+        with MemoryMidiOutput("Antigravity MCP Out") as replacement:
+            self.open_output.side_effect = None
+            self.open_output.return_value = replacement
+            self.assertIn("track 10 selected", mcp_server.fl_select_mixer_track(10))
+            self.assertEqual(replacement.packets, [(0xB9, 10, 0)])
+        self.assertEqual(self.open_output.call_count, 3)
+        self.assertEqual(self.port.packets, [])
 
     def test_01_health_check(self):
         """Verifies health check runs and outputs diagnostic lines."""
         report = mcp_server.fl_health_check()
         self.assertIn("FL Studio MCP SOTA Health Check", report)
-        self.assertIn("CoreMIDI Port", report)
+        self.assertIn("CoreMIDI Port: ACTIVE", report)
+        self.open_output.assert_called_once_with("Antigravity MCP Out", virtual=True)
+        self.assertEqual(self.port.packets, [])
         self.assertIn("FL Studio App", report)
 
     def test_02_transport_control(self):
         """Verifies transport commands and input validation."""
         res_play = mcp_server.fl_transport_control("play")
         self.assertIn("PLAY", res_play)
-        
+
         res_invalid = mcp_server.fl_transport_control("nonexistent_action")
         self.assertIn("Invalid action", res_invalid)
+        self.assertEqual(self.port.packets, [(0xBF, 10, 127)])
 
     def test_03_set_tempo(self):
         """Verifies tempo range clamping between 60 and 187 BPM."""
@@ -44,6 +139,9 @@ class TestFLStudioMCPServer(unittest.TestCase):
 
         res_high = mcp_server.fl_set_tempo(250.0)
         self.assertIn("187 BPM", res_high)
+        self.assertEqual(
+            self.port.packets, [(0xBF, 15, 64), (0xBF, 15, 0), (0xBF, 15, 127)]
+        )
 
     def test_04_mixer_controls(self):
         """Verifies track volume, pan, mute, solo, and stereo separation."""
@@ -61,6 +159,16 @@ class TestFLStudioMCPServer(unittest.TestCase):
 
         sep_res = mcp_server.fl_set_mixer_stereo_separation(5, 0.5)
         self.assertIn("stereo separation", sep_res)
+        self.assertEqual(
+            self.port.packets,
+            [
+                (0xB0, 1, 101),
+                (0xB1, 2, 31),
+                (0xB2, 3, 127),
+                (0xB3, 4, 127),
+                (0xB4, 5, 95),
+            ],
+        )
 
     def test_05_sidechain_and_select(self):
         """Verifies sidechain routing and track selection."""
@@ -69,14 +177,16 @@ class TestFLStudioMCPServer(unittest.TestCase):
 
         sel_res = mcp_server.fl_select_mixer_track(10)
         self.assertIn("track 10 selected", sel_res)
+        # A second CC18 route would also send the currently focused track.
+        self.assertEqual(self.port.packets, [(0xB8, 1, 2), (0xB9, 10, 0)])
 
     def test_06_window_toggle(self):
         """Verifies window toggling for mixer, playlist, piano roll, channel rack."""
         w_res = mcp_server.fl_toggle_window("mixer")
-        self.assertIn("window 'mixer' focus/toggle executed", w_res)
-
         w_inv = mcp_server.fl_toggle_window("invalid_window")
+        self.assertIn("window 'mixer' focus/toggle executed", w_res)
         self.assertIn("Unknown window", w_inv)
+        self.assertEqual(self.port.packets, [(0xBA, 0, 127)])
 
     def test_07_binary_header_inspector(self):
         """Verifies binary header parser for RIFF WAV files."""
@@ -119,10 +229,13 @@ class TestFLStudioMCPServer(unittest.TestCase):
         self.assertIn("SyntaxError", res)
 
     def test_11_run_self_test(self):
-        """Verifies system-wide automated self test returns ALL_SYSTEMS_GO."""
+        """Run the full self-test with the in-memory MIDI backend and FL closed."""
         test_summary = mcp_server.fl_run_self_test()
-        self.assertEqual(test_summary["overall_status"], "ALL_SYSTEMS_GO")
+        self.assertEqual(
+            test_summary["overall_status"], "ALL_SYSTEMS_GO", test_summary["tests"]
+        )
         self.assertEqual(test_summary["tests"]["coremidi_port"], "ONLINE")
+        self.assertEqual(test_summary["tests"]["daw_query"], "PASSED")
         self.assertIn("PASSED", test_summary["tests"]["binary_inspector"])
         self.assertIn("PASSED", test_summary["tests"]["dissonance_calculator"])
         self.assertIn("PASSED", test_summary["tests"]["bounces_catalog"])
@@ -141,6 +254,25 @@ class TestFLStudioMCPServer(unittest.TestCase):
         self.assertIn("Successfully applied C5-REAL Exergic Mixer Matrix", res)
         self.assertIn("Maceo Kick DSP", res)
         self.assertIn("Minimoog Sub-Bass", res)
+        # Independent wire values for volume, pan and stereo separation per track.
+        levels = [
+            (63, 63, 127),
+            (50, 63, 114),
+            (31, 53, 41),
+            (25, 73, 12),
+            (40, 63, 38),
+            (44, 63, 31),
+            (25, 69, 25),
+        ]
+        expected = []
+        for track, (volume, pan, width) in enumerate(levels, start=1):
+            expected.extend(
+                [(0xB0, track, volume), (0xB1, track, pan), (0xB4, track, width)]
+            )
+            if track in (2, 3, 4):
+                expected.append((0xB8, 1, track))
+        self.assertEqual(self.port.packets, expected)
+        self.open_output.assert_called_once_with("Antigravity MCP Out", virtual=True)
 
     def test_14_live_telemetry(self):
         """Verifies closed-loop telemetry retrieval or fallback."""

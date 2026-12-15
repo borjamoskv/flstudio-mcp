@@ -1,10 +1,11 @@
 # FL-Club en el MCP nativo de FL Studio
 
-El servidor principal registra once herramientas con prefijo `fl_club_`. Arranca solo `mcp_server.py`. Si antes usabas el lanzador independiente de FL-Club, sustituye esa entrada por la del servidor nativo.
+El servidor principal registra doce herramientas con prefijo `fl_club_`. Arranca solo `mcp_server.py`. Si antes usabas el lanzador independiente de FL-Club, sustituye esa entrada por la del servidor nativo.
 
 ## Qué hace cada proceso
 
 - `fl_club_estado` revisa la versión del SDK, FFmpeg y la telemetría del DAW. `fl_club_rae` consulta el catálogo local de plugins. Una ficha de parámetros por sí sola no acredita una conexión al DAW.
+- `fl_club_verificar_midi` comprueba la telemetría y, si lo solicitas, la ida y vuelta de cuatro mensajes de control. Consulta la [prueba de escritorio](DIRECTO.md).
 - `fl_club_phrase` genera una secuencia MIDI con PhraseLDM condicionado por longitud y la decodifica con PhraseVAE. `fl_club_midi` separa los canales en archivos editables para FL Studio.
 - `fl_club_balance` suma los WAV alineados del perfil tras ajustar ganancias. `fl_club_master` aplica DSP local. `fl_club_control` mide suma, sonoridad, pico y graves en mono.
 - `fl_club_producir` agrupa balance, máster y revisión. `fl_club_swarm` añade análisis paralelos de graves, dinámica y referencia, un panel local de escucha y las huellas SHA-256.

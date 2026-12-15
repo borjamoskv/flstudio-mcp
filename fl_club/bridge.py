@@ -23,7 +23,16 @@ else:
     from mcp.server.fastmcp import FastMCP
     from mcp.server.fastmcp.exceptions import ToolError as ErrorDeUso
 
-__all__ = ["SDK", "ErrorDeUso", "FastMCP", "estado", "get", "inside", "run"]
+__all__ = [
+    "SDK",
+    "ErrorDeUso",
+    "FastMCP",
+    "estado",
+    "get",
+    "inside",
+    "run",
+    "verificar_midi",
+]
 
 
 TOOLS = Path(__file__).resolve().parent
@@ -223,3 +232,18 @@ def get(label):
     elif not path.is_dir():
         raise ErrorDeUso("Revisa la carpeta de " + label)
     return path
+
+
+async def verificar_midi(original, enviar_prueba=False):
+    """Comparte el bloqueo con el diagnóstico para no cruzar dos comprobaciones."""
+    from .directo import verificar
+
+    def ejecutar():
+        with _acceso_midi:
+            return verificar(original, enviar_prueba)
+
+    return {
+        "extension": "FL-Club 2.2",
+        "sdk_mcp": SDK,
+        **await asyncio.to_thread(ejecutar),
+    }
